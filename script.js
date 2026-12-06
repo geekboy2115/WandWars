@@ -12421,6 +12421,13 @@ function wwSave(force) {
     try { localStorage.setItem('ww_total', String(Math.round(WW.total))); } catch (e) {}
 }
 window.addEventListener('pagehide', () => wwSave(true));
+// How far along you are (0 = brand new, 1 = every spell): the bots get smarter and hit harder as you go
+const wwPower = () => clamp(Math.log(1 + WW.total) / Math.log(1 + SPELLS[SPELLS.length - 1].at), 0, 1);
+// The secret word: every spell unlocked for good, with all the damage that takes
+function wwUnlockEverything() {
+    WW.total = Math.max(WW.total, SPELLS[SPELLS.length - 1].at); WW.dirty = true; wwSave(true);
+    if (window.wwShowHome) window.wwShowHome();
+}
 const wizHas = (W, i) => W.bar ? W.bar.includes(i) : i < W.unlocked;
 const wizSlotSpell = (f, k) => (f.wiz && f.wiz.bar ? f.wiz.bar[k] : k);
 // How each spell works (the spell book shows this)
@@ -12597,7 +12604,7 @@ function setupWand() {
         f.wizard = true; f._gear = null;
         f.wiz = { xp: 0, unlocked: 1, mana: WAND.mana, cd: [], powerUntil: 0, sel: 0 };
         if (f === G.player) { const bar = wwBar(); f.wiz.bar = bar; f.wiz.unlocked = Math.max(...bar) + 1; f.wiz.sel = bar[0]; }
-        else f.wiz.cap = Math.min(SPELLS.length, wwOpenCount() + 5);  // (bots grow during the game, but not far past what you've unlocked)
+        else { const open = wwOpenCount(); f.wiz.cap = Math.min(SPELLS.length, open + 5); f.wiz.unlocked = clamp(Math.round(open * (0.3 + 0.5 * wwPower())), 1, f.wiz.cap); }  // (bots start with more spells, and grow during the game, the further along you are)
     }
     for (let i = 0; i < WAND.orbs; i++) spawnOrb();
 }
@@ -12701,6 +12708,7 @@ function wizUnlockAll(f) {
     const W = f.wiz;
     while (W.unlocked < SPELLS.length) { W.unlocked++; W.cd[W.unlocked - 1] = 0; }
     W.bar = null;  // (every spell on the bar for this game)
+    if (typeof wwUnlockEverything === 'function') wwUnlockEverything();
     W.mana = wizManaMax(f);
     if (inView(f.x, f.y, 100)) for (const S of SPELLS) burst(f.x, f.y, 3, S.col, 320, 'glow');
     if (f === G.player) { showBanner('🪄 ALL SPELLS UNLOCKED!', false, 'You typed the secret word'); Sound.tone(660, 0.3, 'sine', 0.12, 1320); Sound.tone(990, 0.5, 'triangle', 0.1, 1980); G.flash = 0.4; G.flashColor = '210,125,255'; }
@@ -14516,6 +14524,7 @@ function genDamageMods(t, dmg, attacker, weapon) {
     if (F && now < (F.immune || 0)) return 0;
     if (t.nanoGuard && nanoGuardHit(t, dmg, A, weapon)) return 0;  // (inside the Nanoswarm bubble)
     if (t.gCurse) dmg *= 3;
+    if (A && WAND_GAME && A.wiz && !A.wiz.bar && !isHuman(A)) dmg *= 1 + wwPower();  // (bots hit up to twice as hard as you get further)
     if (A && A.nanoTower && now < A.nanoTower) dmg *= 2;  // (standing on a Cube Tower)
     if (A && A.gCurse) dmg /= 3;
     if (A) {
@@ -22197,7 +22206,7 @@ function startGame(map = lastMap) {
     setup.map = map;
     setup.warfare = id === 'ghost' || id === 'duel' || id === 'navy' || id === 'disaster' || id === 'wand' ? 'normal' : lastWarfare;
     if (id === 'disaster') setup.disaster = 'parasite';
-    setup.ai = aiLevel;
+    setup.ai = WAND_GAME ? clamp(Math.round(3 + wwPower() * 7), 3, 10) : aiLevel;
     newState('playing', setup);
     // Every game starts with a countdown while everyone gets ready (Survival and Sniper Duel have their own)
     if (!G.survival && !G.duel) { G.frozen = true; G.startAt = G.time + 3000; G.lastCount = 0; }
@@ -22391,9 +22400,36 @@ if (WAND_GAME) {
             h += `<div class="sb-spell${o ? ' open' : ''}${on ? ' on' : ''}" data-i="${i}" style="--c:${SPELL_RARITY[S.tier].col}"><span class="sb-ic">${S.icon}</span><span class="sb-nm">${S.name}</span><span class="sb-at">${on ? '🎒 in my spells' : o ? '✅ unlocked' : '🔒 ' + fmtBig(S.at) + ' damage'}</span></div>`;
         });
         $('sb-list').innerHTML = h;
+        filterBook();
         showDetail(pickI);
     };
+    // The search box: matches the name, what it does, or the rarity
+    function filterBook() {
+        const q = $('sb-search').value.trim().toLowerCase(), list = $('sb-list');
+        for (const el of list.children) {
+            if (el.classList.contains('sb-sec')) { el.classList.toggle('hidden', !!q); continue; }
+            const S = SPELLS[+el.dataset.i];
+            el.classList.toggle('hidden', !!q && !(`${S.name} ${SPELL_DESC[S.id] || ''} ${S.tier}`.toLowerCase().includes(q)));
+        }
+        const none = q && ![...list.children].some(el => !el.classList.contains('hidden'));
+        $('sb-none').classList.toggle('hidden', !none);
+    }
+    // Typing the secret word on the home screen works too
+    let heard = '';
+    window.addEventListener('keydown', e => {
+        if (G && G.mode === 'playing') return;
+        if (e.target && e.target.id === 'sb-search') return;
+        if (e.key.length !== 1) return;
+        heard = (heard + e.key.toLowerCase()).slice(-9);
+        if (heard === 'wwandwars') { heard = ''; wwUnlockEverything(); if (!$('spellbook').classList.contains('hidden')) showBook(); }
+    });
     const openBook = i => { if (i !== undefined) pickI = i; showBook(); screens.menu.classList.add('hidden'); $('spellbook').classList.remove('hidden'); fitMenus(); };
+    const search = $('sb-search');
+    search.addEventListener('input', () => {
+        const q = search.value.trim().toLowerCase();
+        if (q.replace(/\s/g, '') === 'wwandwars') { wwUnlockEverything(); search.value = ''; showBook(); $('sb-progress').textContent = '🪄 ALL SPELLS UNLOCKED! ' + $('sb-progress').textContent; return; }
+        filterBook();
+    });
     $('sb-list').addEventListener('click', e => { const el = e.target.closest('.sb-spell'); if (el) showDetail(+el.dataset.i); });
     $('sb-toggle').addEventListener('click', () => {
         const bar = wwBar(), k = bar.indexOf(pickI);

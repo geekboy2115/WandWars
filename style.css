@@ -1107,3 +1107,7 @@ body.touch #hotbar.spells { width: auto; max-width: calc(100vw - 16px); }
 .sb-spell.on .sb-at { color: #7dffb0; }
 .sb-spell.picked { outline: 2px solid #fff; outline-offset: 1px; }
 @media (max-width: 760px) { .sb-pic { flex-basis: 160px; height: 110px; } .my-grid { grid-template-columns: repeat(5, 1fr); } }
+.sb-search { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(210, 125, 255, 0.5); background: rgba(16, 10, 34, 0.85); color: #fff; font-family: 'Rajdhani', sans-serif; font-size: 16px; font-weight: 600; outline: none; }
+.sb-search:focus { border-color: #d27dff; box-shadow: 0 0 10px rgba(210, 125, 255, 0.4); }
+.sb-none { margin-top: 10px; color: var(--muted); font-weight: 700; }
+.sb-list .hidden { display: none !important; }
