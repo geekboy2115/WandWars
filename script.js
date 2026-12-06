@@ -12255,7 +12255,7 @@ function drawNeonLasers(L, T, R, B, now) {
 const WAND = { hp: 15000000, hpEnd: 50000000, length: 15 * 60000, respawn: 5000, protect: 2500, world: 5200, regenAfter: 8000, regen: 20000, mana: 100, manaRegen: 12,
     orbs: 14, orbEvery: 4000, crystalEvery: 120000, portalCd: 1500, padCd: 900, pad: 2600, heal: 500000, power: 10000 };
 const SPELLS = [
-    { id: 'bolt', name: 'Magic Bolt', icon: '✨', at: 0, tier: 'common', mana: 0, cd: 220, dmg: 1000, col: '#e2ccff', rgb: '200,160,255' },
+    { id: 'bolt', name: 'Magic Bolt', icon: '✨', at: 0, tier: 'common', mana: 0, cd: 400, dmg: 1000, col: '#e2ccff', rgb: '200,160,255' },
     { id: 'spark', name: 'Spark Shot', icon: '⚡', at: 0, tier: 'common', mana: 10, cd: 1200, fx: [{ o: 'shots', k: 'bolt', n: 3, pattern: 'fan', spread: 0.25, sp: 1200, life: 0.7, d: 2500, col: '#fff27a', rgb: '255,242,122' }] },
     { id: 'darts', name: 'Mana Darts', icon: '🎯', at: 0, tier: 'common', mana: 20, cd: 2500, fx: [{ o: 'shots', k: 'arrow', n: 5, pattern: 'fan', spread: 0.45, sp: 1300, life: 0.7, d: 4000, col: '#9fd0ff', rgb: '159,208,255', len: 24, w: 2 }] },
     { id: 'snowball', name: 'Snowball', icon: '☃️', at: 0, tier: 'common', mana: 15, cd: 1800, hit: { slow: 600 }, fx: [{ o: 'shots', k: 'bolt', n: 1, pattern: 'fan', spread: 0, sp: 950, life: 0.9, d: 8000, r: 9, col: '#f4fbff', rgb: '244,251,255' }] },
@@ -12432,7 +12432,7 @@ const wizHas = (W, i) => W.bar ? W.bar.includes(i) : i < W.unlocked;
 const wizSlotSpell = (f, k) => (f.wiz && f.wiz.bar ? f.wiz.bar[k] : k);
 // How each spell works (the spell book shows this)
 const SPELL_DESC = {
-    bolt: 'A quick purple bolt from your wand. Free, and you can fire it as fast as you click.',
+    bolt: 'A purple bolt from your wand. Free: about two and a half a second.',
     spark: 'Three little sparks in a narrow fan. Good for hitting someone who keeps dodging.',
     shard: 'One fast ice arrow. Whoever it hits is slowed for a moment.',
     fire: 'A ball of fire that sets whoever it hits burning for a few seconds.',
@@ -12689,18 +12689,20 @@ function wandAttack(f) {
     }
     if (f.target && G.time < (f.target.shadowUntil || 0)) f.target = null;  // (can't shoot at someone in Shadow Step)
     if (f.shadowCast) return;  // (hiding in Shadow Step: waiting to strike)
+    // bots take their time: a bolt every 0.7s or so, and a spell at most every 4 seconds (3 once you're far along)
+    if (G.time < (f.wiz.nextAct || 0)) return;
     {
         const W = f.wiz, t = f.target, d = t ? dist(f, t) : 9999;
-        if (Math.random() < 0.05 * AIK().nades + 0.02) for (let i = W.unlocked - 1; i >= 1; i--) {
+        if (G.time >= (W.nextSpell || 0) && Math.random() < 0.05 * AIK().nades + 0.02) for (let i = W.unlocked - 1; i >= 1; i--) {
             const S = SPELLS[i];
             if (G.time < (W.cd[i] || 0) || W.mana < S.mana) continue;
             if (i >= 6 && Math.random() < (i >= 10 ? 0.85 : 0.7)) continue;  // (bots save their biggest spells for now and then)
             const ok = S.id === 'frost' ? d < 250 : S.id === 'blink' ? d > 650 || (f.hp < f.maxHp * 0.3 && Math.random() < 0.3) : S.id === 'chain' ? d < 700
                 : S.id === 'phoenix' ? d < 800 : d < 900;
-            if (ok && castSpell(f, i)) return;
+            if (ok && castSpell(f, i)) { W.nextSpell = G.time + 4000 - 1000 * wwPower() + rand(0, 1500); W.nextAct = G.time + 700; return; }
         }
     }
-    castSpell(f, 0);
+    if (castSpell(f, 0)) f.wiz.nextAct = G.time + rand(600, 850);
 }
 // (opt.free: cast by a Wish, so no unlock, cooldown or mana needed; opt.pow: extra power)
 // The secret: every spell at once
