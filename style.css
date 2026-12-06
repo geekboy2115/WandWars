@@ -1047,3 +1047,28 @@ body.touch #hotbar.spells { width: auto; max-width: calc(100vw - 16px); }
 
 /* Wand Wars title */
 .title.wand-title .title-top, .title.wand-title .title-bottom { color: #d27dff; text-shadow: 0 0 18px rgba(210, 125, 255, 0.6); }
+
+/* Wand Wars home: spell bar, enemies, play */
+.wand-home { margin-top: 14px; }
+#menu-card .mode-select .mode-arrow { display: none; }
+#menu-card #mode-go, #menu-card .mode-dots, #menu-card .setup-head, #menu-card .setup-btns { display: none !important; }
+#menu-card .cpu-select, #menu-card #solo-friends, #menu-card #host-strip-setup { display: none !important; }
+.sb-tabs { display: flex; gap: 10px; margin-bottom: 14px; }
+.sb-tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 8px; border-radius: 14px; cursor: pointer;
+    font-family: 'Black Ops One', sans-serif; font-size: 20px; letter-spacing: 2px; color: #f3e6ff;
+    background: linear-gradient(180deg, rgba(160, 90, 255, 0.45), rgba(90, 40, 170, 0.55)); border: 1px solid rgba(210, 125, 255, 0.7);
+    box-shadow: 0 4px 0 #4a1f86, 0 0 18px rgba(210, 125, 255, 0.35); transition: transform 0.12s, filter 0.12s; }
+.sb-tab small { font-family: 'Rajdhani', sans-serif; font-size: 13px; font-weight: 700; letter-spacing: 1px; color: #d9c4ff; }
+.sb-tab:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.1); }
+.sb-tab.locked { cursor: not-allowed; color: #8a8496; background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.12); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35); }
+.sb-tab.locked small { color: #6f6a7a; }
+.wand-home .cpu-row { display: flex; justify-content: space-between; align-items: center; }
+.wand-home input[type=range] { width: 100%; }
+.sb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; max-height: 58vh; overflow-y: auto; margin: 12px 0; padding-right: 4px; }
+.sb-spell { display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center; padding: 8px 10px; border-radius: 10px;
+    background: rgba(16, 10, 34, 0.75); border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); text-align: left; }
+.sb-ic { grid-row: 1 / 3; font-size: 24px; text-align: center; }
+.sb-nm { font-weight: 700; font-size: 15px; color: #fff; }
+.sb-at { font-size: 12px; font-weight: 700; color: #b8b0d0; }
+.sb-spell.open { border-color: #7dffb0; box-shadow: 0 0 10px rgba(125, 255, 176, 0.35); }
+.sb-spell.open .sb-at { color: #7dffb0; }

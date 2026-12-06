@@ -21959,7 +21959,7 @@ function startGame(map = lastMap) {
         : id === 'duel' ? { type: id, count: 1 }
         : id === 'ghost' ? { type: id, count: Math.max(1, Math.min(GHOST.maxPlayers - 1, sliderToCount(+slider.value))), role: ghostRolePick }
         : id === 'zombies' ? { type: id, count: survivorCount() - 1, zombies: zombieCount() }
-        : id === 'wand' ? { type: id, count: Math.min(WAND_MAX_BOTS, sliderToCount(+slider.value)) }
+        : id === 'wand' ? { type: id, count: WAND_GAME ? clamp(+$('wand-foes').value, 1, WAND_MAX_BOTS) : Math.min(WAND_MAX_BOTS, sliderToCount(+slider.value)) }
         : { type: id, count: sliderToCount(+slider.value) };
     setup.map = map;
     setup.warfare = id === 'ghost' || id === 'duel' || id === 'navy' || id === 'disaster' || id === 'wand' ? 'normal' : lastWarfare;
@@ -22101,6 +22101,24 @@ buildSprites();
 $('best-kills').textContent = bestKills;
 // The game opens on Free For All
 setMenuMode(WAND_GAME ? 0 : MODES.findIndex(m => m.id === 'ffa'));
+// Wand Wars home screen: the spell bar (SPELLS opens the spell book; the other side stays locked for now),
+// how many enemy wizards, and PLAY
+if (WAND_GAME) {
+    const foes = $('wand-foes');
+    try { const v = parseInt(localStorage.getItem('ww_foes'), 10); if (v) foes.value = clamp(v, 1, WAND_MAX_BOTS); } catch (e) {}
+    const showFoes = () => { $('wand-foes-value').textContent = foes.value; };
+    foes.addEventListener('input', () => { showFoes(); try { localStorage.setItem('ww_foes', foes.value); } catch (e) {} });
+    showFoes();
+    $('sb-count').textContent = `${SPELLS.length - 1} to unlock`;
+    $('sb-spells').addEventListener('click', () => {
+        $('sb-list').innerHTML = SPELLS.map((S, i) => `<div class="sb-spell${i === 0 ? ' open' : ''}" style="--c:${S.col || '#b07cff'}"><span class="sb-ic">${S.icon || '✨'}</span><span class="sb-nm">${S.name}</span><span class="sb-at">${i === 0 ? 'Start spell' : '🔒 ' + fmtBig(S.at || 0) + ' damage'}</span></div>`).join('');
+        screens.menu.classList.add('hidden');
+        $('spellbook').classList.remove('hidden');
+        fitMenus();
+    });
+    $('sb-back').addEventListener('click', () => { $('spellbook').classList.add('hidden'); screens.menu.classList.remove('hidden'); });
+    $('wand-play').addEventListener('click', () => { screens.menu.classList.add('hidden'); quickMatch(() => startGame('arcane')); });
+}
 updateTeamLabel();
 for (const k of STACKABLE) hud.cells[k].querySelector('img').src = SPR.loot[k].toDataURL();
 // Click a throwable to choose it

@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=20261206i">
+    <link rel="stylesheet" href="style.css?v=20261206j">
 </head>
 
 <body>
@@ -131,6 +131,18 @@
             </div>
             <div class="mode-dots" id="mode-dots"></div>
 
+            <!-- Wand Wars home: the spell bar, how many enemies, and play -->
+            <div class="wand-home">
+                <div class="sb-tabs">
+                    <button id="sb-spells" class="sb-tab" type="button">🪄 SPELLS<small id="sb-count">to unlock</small></button>
+                    <button id="sb-locked" class="sb-tab locked" type="button" disabled>🔒 LOCKED<small>Coming soon</small></button>
+                </div>
+                <div class="cpu-row"><span>Enemies</span><strong id="wand-foes-value">20</strong></div>
+                <input type="range" id="wand-foes" min="1" max="40" step="1" value="20">
+                <div class="cpu-scale"><span>1</span><span>40</span></div>
+                <button id="wand-play" class="btn primary">PLAY</button>
+            </div>
+
             <!-- Step 2: once the mode is picked, who you're up against and everything else -->
             <div class="setup-head">
                 <div class="setup-step">STEP 2 OF 2 · SET UP</div>
@@ -238,6 +250,16 @@
                 <div><kbd>Esc</kbd> Pause · <kbd>M</kbd> Mute</div>
             </div>
             </details>
+        </div>
+    </div>
+
+    <!-- Wand Wars spell book: every spell and what unlocks it -->
+    <div id="spellbook" class="overlay menu-overlay hidden">
+        <div class="menu-card wide">
+            <h2 class="card-title">🪄 SPELLS</h2>
+            <p class="go-sub">Every hit on another wizard counts. Do enough damage in a game and the next spell unlocks.</p>
+            <div id="sb-list" class="sb-list"></div>
+            <button id="sb-back" class="btn ghost">BACK</button>
         </div>
     </div>
 
@@ -387,7 +409,7 @@
         </div>
     </div>
 
-    <script src="script.js?v=20261206i"></script>
+    <script src="script.js?v=20261206j"></script>
 </body>
 
 </html>
