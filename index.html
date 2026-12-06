@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=20261206j">
+    <link rel="stylesheet" href="style.css?v=20261206k">
 </head>
 
 <body>
@@ -141,6 +141,11 @@
                 <input type="range" id="wand-foes" min="1" max="40" step="1" value="20">
                 <div class="cpu-scale"><span>1</span><span>40</span></div>
                 <button id="wand-play" class="btn primary">PLAY</button>
+                <div class="my-spells">
+                    <div class="my-head"><span>🎒 MY SPELLS</span><strong id="my-count">0 / 20</strong></div>
+                    <div id="my-grid" class="my-grid"></div>
+                    <div class="my-foot">Total damage <strong id="my-total">0</strong> · tap a slot to change your spells</div>
+                </div>
             </div>
 
             <!-- Step 2: once the mode is picked, who you're up against and everything else -->
@@ -256,8 +261,17 @@
     <!-- Wand Wars spell book: every spell and what unlocks it -->
     <div id="spellbook" class="overlay menu-overlay hidden">
         <div class="menu-card wide">
-            <h2 class="card-title">🪄 SPELLS</h2>
-            <p class="go-sub">Every hit on another wizard counts. Do enough damage in a game and the next spell unlocks.</p>
+            <div id="sb-detail" class="sb-detail">
+                <div class="sb-pic"><img id="sb-img" alt=""><span id="sb-bigicon"></span></div>
+                <div class="sb-info">
+                    <div class="sb-title"><span id="sb-name"></span><span id="sb-tier" class="sb-tier"></span></div>
+                    <p id="sb-desc"></p>
+                    <div id="sb-stats" class="sb-stats"></div>
+                    <div id="sb-unlock" class="sb-unlock"></div>
+                    <button id="sb-toggle" class="btn primary sb-toggle">ADD TO MY SPELLS</button>
+                </div>
+            </div>
+            <div class="sb-bar"><span>🪄 ALL SPELLS</span><span id="sb-progress"></span></div>
             <div id="sb-list" class="sb-list"></div>
             <button id="sb-back" class="btn ghost">BACK</button>
         </div>
@@ -409,7 +423,7 @@
         </div>
     </div>
 
-    <script src="script.js?v=20261206j"></script>
+    <script src="script.js?v=20261206k"></script>
 </body>
 
 </html>
