@@ -1161,3 +1161,18 @@ body.touch #hotbar.spells { width: auto; max-width: calc(100vw - 16px); }
 
 /* in-game spell bar: a rarity stripe on top of each slot */
 #hotbar.spells .slot::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--r); box-shadow: 0 0 6px var(--r); z-index: 1; }
+
+/* painted spell pictures */
+.si { display: block; width: 100%; height: 100%; background-size: cover; background-position: center; border-radius: 7px; }
+.si-inline { display: inline-block; width: 1.4em; height: 1.4em; vertical-align: -0.35em; border-radius: 4px; }
+.si-big { width: 1.5em; height: 1.5em; }
+.my-slot { overflow: hidden; padding: 0; }
+.my-slot .si { border-radius: 6px; }
+.sb-ic { width: 38px; height: 38px; }
+.sb-spell { grid-template-columns: 42px 1fr; }
+#hotbar.spells .slot .icon { top: 3px; left: 50%; right: auto; width: 26px; height: 26px; transform: translateX(-50%); }
+#hotbar.spells .slot .icon .si { border-radius: 5px; }
+.sb-pic .sb-art { width: 110px; height: 110px; border-radius: 14px; position: static; box-shadow: 0 0 24px rgba(0, 0, 0, 0.5); }
+#hotbar.spells .slot { height: 64px; }
+#hotbar.spells .slot .icon { width: 30px; height: 30px; top: 4px; }
+@media (max-width: 760px) { #hotbar.spells .slot { height: 56px; } #hotbar.spells .slot .icon { width: 24px; height: 24px; } }

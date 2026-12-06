@@ -12577,6 +12577,390 @@ const SPELL_DESC = {
     chole: 'A cube bomb that turns into a black hole for 2 seconds and drags everyone in, then blows up.',
 };
 const SPELL_RARITY = { common: { name: 'Common', col: '#b8c4d6' }, rare: { name: 'Rare', col: '#4fa8ff' }, epic: { name: 'Epic', col: '#c77dff' }, legendary: { name: 'Legendary', col: '#ffc23d' }, mythic: { name: 'Mythic', col: '#ff4f6d' } };
+// ---------- Spell pictures: every spell gets a little painted picture of what it does (no emojis) ----------
+const SpellArt = (() => {
+    let g = null;
+    const TAUI = Math.PI * 2;
+    const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+    const glow = (col, b = 10) => { g.shadowColor = col; g.shadowBlur = b; };
+    const noGlow = () => { g.shadowBlur = 0; };
+    const bg = (col, dark = '#0d0820') => {
+        const gr = g.createRadialGradient(50, 45, 5, 50, 50, 72); gr.addColorStop(0, rgba(col, 0.35)); gr.addColorStop(0.6, rgba(col, 0.08)); gr.addColorStop(1, dark);
+        g.fillStyle = dark; g.fillRect(0, 0, 100, 100); g.fillStyle = gr; g.fillRect(0, 0, 100, 100);
+    };
+    const orb = (x, y, r, col, core = '#ffffff') => {
+        glow(col, r * 1.2);
+        const gr = g.createRadialGradient(x - r * 0.25, y - r * 0.25, 0, x, y, r); gr.addColorStop(0, core); gr.addColorStop(0.35, col); gr.addColorStop(1, rgba(col, 0));
+        g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAUI); g.fill(); noGlow();
+    };
+    const trail = (x0, y0, x1, y1, w, col) => {
+        const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, rgba(col, 0)); gr.addColorStop(1, rgba(col, 0.9));
+        const a = Math.atan2(y1 - y0, x1 - x0), nx = -Math.sin(a) * w / 2, ny = Math.cos(a) * w / 2;
+        g.fillStyle = gr; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1 + nx, y1 + ny); g.lineTo(x1 - nx, y1 - ny); g.closePath(); g.fill();
+    };
+    const shot = (x0, y0, x1, y1, r, col) => { trail(x0, y0, x1, y1, r * 1.6, col); orb(x1, y1, r, col); };
+    const flame = (x, y, s, a = -Math.PI / 2, c1 = '#ff5a1f', c2 = '#ffd23d') => {
+        g.save(); g.translate(x, y); g.rotate(a + Math.PI / 2); glow(c1, 12);
+        for (const [k, c] of [[1, c1], [0.62, c2], [0.3, '#fff6d6']]) {
+            g.fillStyle = c; g.beginPath(); g.moveTo(0, -s * 1.5 * k); g.bezierCurveTo(s * 0.9 * k, -s * 0.4 * k, s * 0.8 * k, s * 0.7 * k, 0, s * 0.75 * k);
+            g.bezierCurveTo(-s * 0.8 * k, s * 0.7 * k, -s * 0.9 * k, -s * 0.4 * k, 0, -s * 1.5 * k); g.fill();
+        }
+        noGlow(); g.restore();
+    };
+    const zig = (pts, col, w = 5) => {
+        glow(col, 14); g.lineJoin = 'round'; g.lineCap = 'round';
+        for (const [lw, c] of [[w, col], [w * 0.4, '#ffffff']]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); pts.forEach(([x, y], k) => k ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); }
+        noGlow();
+    };
+    const bolt = (x0, y0, x1, y1, n, col, w, seed = 1) => {
+        const pts = [[x0, y0]]; let r = seed;
+        for (let k = 1; k < n; k++) { r = (r * 9301 + 49297) % 233280; const t = k / n, j = (r / 233280 - 0.5) * 16; pts.push([x0 + (x1 - x0) * t + j, y0 + (y1 - y0) * t - j * 0.4]); }
+        pts.push([x1, y1]); zig(pts, col, w);
+    };
+    const star = (x, y, r, col, n = 5, inner = 0.45) => {
+        glow(col, 12); g.fillStyle = col; g.beginPath();
+        for (let k = 0; k < n * 2; k++) { const a = k * Math.PI / n - Math.PI / 2, rr = k % 2 ? r * inner : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+        g.closePath(); g.fill(); noGlow();
+        g.fillStyle = 'rgba(255,255,255,0.8)'; g.beginPath(); g.arc(x, y, r * 0.22, 0, TAUI); g.fill();
+    };
+    const crystal = (x, y, w, h, a, col) => {
+        g.save(); g.translate(x, y); g.rotate(a); glow(col, 10);
+        g.fillStyle = col; g.beginPath(); g.moveTo(0, -h); g.lineTo(w, 0); g.lineTo(0, h * 0.5); g.lineTo(-w, 0); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.moveTo(0, -h); g.lineTo(w * 0.35, 0); g.lineTo(0, h * 0.2); g.closePath(); g.fill();
+        noGlow(); g.restore();
+    };
+    const rock = (x, y, r, col = '#8a8070', seed = 3) => {
+        let s = seed; const pts = [];
+        for (let k = 0; k < 9; k++) { s = (s * 9301 + 49297) % 233280; const a = k / 9 * TAUI, rr = r * (0.78 + 0.22 * s / 233280); pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); }
+        g.fillStyle = col; g.beginPath(); pts.forEach(([px, py], k) => k ? g.lineTo(px, py) : g.moveTo(px, py)); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.arc(x + r * 0.25, y + r * 0.25, r * 0.55, 0, TAUI); g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.18)'; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.3, r * 0.3, 0, TAUI); g.fill();
+    };
+    const cube = (x, y, s, col = '#1ec8ff') => {
+        const n = parseInt(col.slice(1), 16), sh = k => `rgb(${Math.round((n >> 16) * k)},${Math.round(((n >> 8) & 255) * k)},${Math.round((n & 255) * k)})`;
+        g.fillStyle = sh(1.15 > 1 ? 1 : 1); g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s, y - s / 2); g.lineTo(x, y); g.lineTo(x - s, y - s / 2); g.closePath(); g.fill();
+        g.fillStyle = sh(0.7); g.beginPath(); g.moveTo(x - s, y - s / 2); g.lineTo(x, y); g.lineTo(x, y + s); g.lineTo(x - s, y + s / 2); g.closePath(); g.fill();
+        g.fillStyle = sh(0.45); g.beginPath(); g.moveTo(x + s, y - s / 2); g.lineTo(x, y); g.lineTo(x, y + s); g.lineTo(x + s, y + s / 2); g.closePath(); g.fill();
+        g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(x - s, y - s / 2); g.lineTo(x, y); g.lineTo(x + s, y - s / 2); g.moveTo(x, y); g.lineTo(x, y + s); g.stroke();
+    };
+    const cubes = (pts, s, col) => { glow(col, 8); for (const [x, y] of pts) cube(x, y, s, col); noGlow(); };
+    const ring = (x, y, r, w, col) => { glow(col, 14); g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.arc(x, y, r, 0, TAUI); g.stroke(); g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = w * 0.3; g.stroke(); noGlow(); };
+    const spiral = (x, y, r, col, turns = 2.5, w = 4) => {
+        glow(col, 12); g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round';
+        for (let arm = 0; arm < 3; arm++) { g.beginPath(); for (let t = 0; t <= 1; t += 0.02) { const a = arm * TAUI / 3 + t * turns * TAUI, rr = r * (1 - t); t ? g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : g.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.stroke(); }
+        noGlow();
+    };
+    const blade = (x, y, len, a, col = '#dfe4ec', w = 6) => {
+        g.save(); g.translate(x, y); g.rotate(a); glow(col, 8);
+        g.fillStyle = col; g.beginPath(); g.moveTo(0, -w / 2); g.lineTo(len, -w / 2.5); g.lineTo(len + w * 1.6, 0); g.lineTo(len, w / 2.5); g.lineTo(0, w / 2); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillRect(2, -w / 6, len - 2, w / 5);
+        noGlow(); g.fillStyle = '#c9a24a'; g.fillRect(-3, -w * 1.1, 4, w * 2.2); g.fillStyle = '#5a3a1e'; g.fillRect(-14, -w / 3, 11, w / 1.5);
+        g.restore();
+    };
+    const arrow = (x, y, len, a, col) => {
+        g.save(); g.translate(x, y); g.rotate(a); glow(col, 8);
+        g.strokeStyle = col; g.lineWidth = 3; g.beginPath(); g.moveTo(-len, 0); g.lineTo(0, 0); g.stroke();
+        g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(6, 0); g.lineTo(-3, -4); g.lineTo(-3, 4); g.closePath(); g.fill();
+        g.fillStyle = col; g.beginPath(); g.moveTo(-len, 0); g.lineTo(-len - 5, -4); g.lineTo(-len + 2, 0); g.lineTo(-len - 5, 4); g.closePath(); g.fill();
+        noGlow(); g.restore();
+    };
+    const missile = (x, y, a, s, col = '#ffb347') => {
+        g.save(); g.translate(x, y); g.rotate(a);
+        trail(-s * 4, 0, -s, 0, s * 1.2, '#ffd8a0');
+        g.fillStyle = '#e8ecf4'; g.beginPath(); g.moveTo(s * 1.6, 0); g.lineTo(s * 0.6, -s * 0.5); g.lineTo(-s, -s * 0.5); g.lineTo(-s, s * 0.5); g.lineTo(s * 0.6, s * 0.5); g.closePath(); g.fill();
+        g.fillStyle = col; g.beginPath(); g.moveTo(s * 1.6, 0); g.lineTo(s * 0.8, -s * 0.5); g.lineTo(s * 0.8, s * 0.5); g.closePath(); g.fill();
+        g.fillRect(-s, -s * 0.9, s * 0.6, s * 1.8);
+        flame(-s * 1.4, 0, s * 0.55, Math.PI);
+        g.restore();
+    };
+    const cloud = (x, y, s, col) => {
+        glow(col, 10); g.fillStyle = rgba(col, 0.75);
+        for (const [dx, dy, r] of [[-0.6, 0.1, 0.5], [0, -0.25, 0.65], [0.6, 0.05, 0.5], [0.2, 0.3, 0.5], [-0.3, 0.35, 0.45]]) { g.beginPath(); g.arc(x + dx * s, y + dy * s, r * s, 0, TAUI); g.fill(); }
+        noGlow();
+    };
+    const drops = (n, col, x0 = 10, x1 = 90, y0 = 12, y1 = 75, len = 10, seed = 7) => {
+        let s = seed; glow(col, 6); g.strokeStyle = col; g.lineWidth = 2.5; g.lineCap = 'round';
+        for (let k = 0; k < n; k++) { s = (s * 9301 + 49297) % 233280; const x = x0 + (x1 - x0) * (s / 233280); s = (s * 9301 + 49297) % 233280; const y = y0 + (y1 - y0) * (s / 233280); g.beginPath(); g.moveTo(x + len * 0.3, y - len); g.lineTo(x, y); g.stroke(); }
+        noGlow();
+    };
+    const ground = (col = '#2a2040') => { g.fillStyle = col; g.fillRect(0, 78, 100, 22); g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(0, 78, 100, 2); };
+    const spikes = (xs, h, col = '#b0a490', base = 80) => {
+        glow(col, 6);
+        for (const x of xs) { g.fillStyle = col; g.beginPath(); g.moveTo(x - 7, base); g.lineTo(x, base - h); g.lineTo(x + 7, base); g.closePath(); g.fill(); g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.moveTo(x - 1, base); g.lineTo(x, base - h); g.lineTo(x + 2, base); g.closePath(); g.fill(); }
+        noGlow();
+    };
+    const wave = (col, y = 60, h = 34) => {
+        glow(col, 10); const gr = g.createLinearGradient(0, y - h, 0, 100); gr.addColorStop(0, '#dff6ff'); gr.addColorStop(0.3, col); gr.addColorStop(1, rgba(col, 0.6));
+        g.fillStyle = gr; g.beginPath(); g.moveTo(0, 100); g.lineTo(0, y); g.bezierCurveTo(20, y - h * 0.2, 45, y - h * 1.1, 70, y - h); g.bezierCurveTo(88, y - h * 0.95, 92, y - h * 0.4, 78, y - h * 0.35);
+        g.bezierCurveTo(90, y - h * 0.1, 96, y, 100, y + 4); g.lineTo(100, 100); g.closePath(); g.fill(); noGlow();
+        g.fillStyle = 'rgba(255,255,255,0.8)'; for (let k = 0; k < 6; k++) { g.beginPath(); g.arc(62 + k * 5, y - h + 2 + (k % 2) * 3, 2.2, 0, TAUI); g.fill(); }
+    };
+    const beam = (x0, y0, x1, y1, w, col) => {
+        glow(col, 18); g.lineCap = 'round';
+        for (const [lw, c] of [[w, rgba(col, 0.55)], [w * 0.55, col], [w * 0.22, '#ffffff']]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
+        noGlow();
+    };
+    const meteor = (x, y, r, col = '#ff7a2b', a = Math.PI * 0.75) => {
+        const tx = x - Math.cos(a) * r * 4, ty = y - Math.sin(a) * r * 4;
+        trail(tx, ty, x, y, r * 2.2, col); flame(x - Math.cos(a) * r * 0.8, y - Math.sin(a) * r * 0.8, r * 0.9, a + Math.PI, col, '#ffd23d'); rock(x, y, r, '#5a4a3a', 5);
+    };
+    const wizard = (x, y, s = 1, col = '#6b5cff', alpha = 1) => {
+        g.save(); g.globalAlpha = alpha; g.translate(x, y); g.scale(s, s);
+        g.fillStyle = col; g.beginPath(); g.moveTo(-9, 16); g.lineTo(-6, -2); g.lineTo(6, -2); g.lineTo(9, 16); g.closePath(); g.fill();
+        g.fillStyle = '#f0c8a0'; g.beginPath(); g.arc(0, -6, 5, 0, TAUI); g.fill();
+        g.fillStyle = col; g.beginPath(); g.moveTo(-9, -8); g.lineTo(9, -8); g.lineTo(2, -24); g.closePath(); g.fill();
+        g.restore();
+    };
+    const sword = (x, y, len, a, col) => blade(x, y, len, a, col, 9);
+    const hammer = (x, y, a, s, col = '#c9c9c9') => {
+        g.save(); g.translate(x, y); g.rotate(a);
+        g.fillStyle = '#6b4a2b'; g.fillRect(-2.5, 0, 5, s * 2.2);
+        glow(col, 8); g.fillStyle = col; g.fillRect(-s * 0.9, -s * 0.55, s * 1.8, s * 1.1); noGlow();
+        g.fillStyle = 'rgba(255,255,255,0.3)'; g.fillRect(-s * 0.9, -s * 0.55, s * 1.8, s * 0.25);
+        g.restore();
+    };
+    const skull = (x, y, s, col) => {
+        glow(col, 12); g.fillStyle = '#ece6f5'; g.beginPath(); g.arc(x, y - s * 0.15, s, Math.PI * 0.85, Math.PI * 2.15); g.lineTo(x + s * 0.6, y + s * 0.8); g.lineTo(x - s * 0.6, y + s * 0.8); g.closePath(); g.fill(); noGlow();
+        g.fillStyle = col; for (const sx of [-1, 1]) { g.beginPath(); g.arc(x + sx * s * 0.4, y, s * 0.27, 0, TAUI); g.fill(); }
+        g.fillStyle = '#1a1030'; g.beginPath(); g.moveTo(x, y + s * 0.2); g.lineTo(x - s * 0.12, y + s * 0.45); g.lineTo(x + s * 0.12, y + s * 0.45); g.closePath(); g.fill();
+    };
+    const clock = (x, y, r, col, hands = [0.8, 2.4]) => {
+        glow(col, 12); g.fillStyle = '#1a1030'; g.beginPath(); g.arc(x, y, r, 0, TAUI); g.fill(); g.strokeStyle = col; g.lineWidth = 4; g.stroke(); noGlow();
+        g.strokeStyle = '#fff'; g.lineWidth = 3; g.lineCap = 'round';
+        for (const [k, L] of [[hands[0], 0.5], [hands[1], 0.75]]) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.sin(k) * r * L, y - Math.cos(k) * r * L); g.stroke(); }
+        g.fillStyle = col; for (let k = 0; k < 12; k++) { const a = k / 12 * TAUI; g.beginPath(); g.arc(x + Math.sin(a) * r * 0.82, y - Math.cos(a) * r * 0.82, 1.4, 0, TAUI); g.fill(); }
+    };
+    const radiation = (x, y, r, col = '#ffcc33') => {
+        glow(col, 12); g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, TAUI); g.fill(); noGlow();
+        g.fillStyle = '#1a1030'; for (let k = 0; k < 3; k++) { const a = k * TAUI / 3 - Math.PI / 2; g.beginPath(); g.moveTo(x, y); g.arc(x, y, r * 0.85, a - 0.5, a + 0.5); g.closePath(); g.fill(); }
+        g.fillStyle = col; g.beginPath(); g.arc(x, y, r * 0.22, 0, TAUI); g.fill(); g.fillStyle = '#1a1030'; g.beginPath(); g.arc(x, y, r * 0.14, 0, TAUI); g.fill();
+    };
+    const burst = (x, y, r, col, n = 12) => {
+        glow(col, 20); g.fillStyle = col; g.beginPath();
+        for (let k = 0; k < n * 2; k++) { const a = k * Math.PI / n, rr = k % 2 ? r * 0.45 : r * (0.85 + 0.15 * Math.sin(k * 7)); g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+        g.closePath(); g.fill(); noGlow(); orb(x, y, r * 0.55, '#fff6d6');
+    };
+    const snowflake = (x, y, r, col = '#bff4ff', w = 3) => {
+        glow(col, 10); g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round';
+        for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3, ex = x + Math.cos(a) * r, ey = y + Math.sin(a) * r; g.beginPath(); g.moveTo(x, y); g.lineTo(ex, ey); g.stroke();
+            for (const s of [-1, 1]) { const bx = x + Math.cos(a) * r * 0.6, by = y + Math.sin(a) * r * 0.6; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + Math.cos(a + s * 0.8) * r * 0.3, by + Math.sin(a + s * 0.8) * r * 0.3); g.stroke(); } }
+        noGlow();
+    };
+    const vine = (x0, y0, x1, y1, col = '#4caf50') => {
+        g.strokeStyle = col; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, y0); g.bezierCurveTo(x0 + 25, y0 - 10, x1 - 25, y1 + 10, x1, y1); g.stroke();
+        g.fillStyle = '#7ddc5a'; for (let k = 1; k < 5; k++) { const t = k / 5, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t; g.beginPath(); g.ellipse(x, y - 4, 4, 2, 0.6, 0, TAUI); g.fill(); }
+    };
+    const hand = (x, y, s, col = '#7a4ab0') => {
+        glow('#9b3dd1', 10); g.fillStyle = col; g.beginPath(); g.ellipse(x, y, s * 0.55, s * 0.6, 0, 0, TAUI); g.fill();
+        for (let k = 0; k < 4; k++) { g.beginPath(); g.ellipse(x - s * 0.4 + k * s * 0.27, y - s * 0.85, s * 0.12, s * 0.38, 0, 0, TAUI); g.fill(); }
+        g.beginPath(); g.ellipse(x + s * 0.6, y - s * 0.2, s * 0.12, s * 0.32, -0.8, 0, TAUI); g.fill(); noGlow();
+    };
+    const dragon = (x, y, s, col) => {
+        glow(col, 12); g.strokeStyle = col; g.lineWidth = s * 0.28; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - s * 1.6, y + s * 0.8);
+        g.bezierCurveTo(x - s, y - s * 0.6, x - s * 0.2, y + s * 1.1, x + s * 0.5, y - s * 0.2); g.stroke();
+        g.fillStyle = col; g.beginPath(); g.moveTo(x + s * 0.3, y - s * 0.5); g.lineTo(x + s * 1.3, y - s * 0.35); g.lineTo(x + s * 0.5, y + s * 0.15); g.closePath(); g.fill();
+        g.beginPath(); g.moveTo(x - s * 0.5, y + s * 0.1); g.lineTo(x - s * 0.2, y - s * 0.9); g.lineTo(x + s * 0.1, y + s * 0.2); g.closePath(); g.globalAlpha = 0.7; g.fill(); g.globalAlpha = 1; noGlow();
+        g.fillStyle = '#fff'; g.beginPath(); g.arc(x + s * 0.65, y - s * 0.3, s * 0.08, 0, TAUI); g.fill();
+        g.strokeStyle = col; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x + s * 0.4, y - s * 0.45); g.lineTo(x + s * 0.2, y - s * 0.85); g.stroke();
+    };
+    const mine = (x, y, r, col = '#ff4f4f') => {
+        g.fillStyle = '#3a3a44'; g.strokeStyle = '#3a3a44'; g.lineWidth = 2.5;
+        for (let k = 0; k < 8; k++) { const a = k / 8 * TAUI; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * r * 1.45, y + Math.sin(a) * r * 1.45); g.stroke(); }
+        g.beginPath(); g.arc(x, y, r, 0, TAUI); g.fill(); orb(x, y, r * 0.45, col);
+    };
+    const bomb = (x, y, r, col = '#3a3a44', fuse = '#ffd23d') => {
+        g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, TAUI); g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.25)'; g.beginPath(); g.arc(x - r * 0.35, y - r * 0.35, r * 0.3, 0, TAUI); g.fill();
+        g.fillStyle = '#555'; g.fillRect(x + r * 0.45, y - r * 1.05, r * 0.4, r * 0.4);
+        g.strokeStyle = '#c9a24a'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + r * 0.65, y - r * 1.05); g.quadraticCurveTo(x + r, y - r * 1.6, x + r * 1.3, y - r * 1.4); g.stroke();
+        star(x + r * 1.35, y - r * 1.45, r * 0.4, fuse, 6);
+    };
+    const shield = (x, y, r, col) => {
+        glow(col, 16); const gr = g.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,0.5)'); gr.addColorStop(0.7, rgba(col, 0.2)); gr.addColorStop(1, rgba(col, 0.6));
+        g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAUI); g.fill(); g.strokeStyle = col; g.lineWidth = 2.5; g.stroke(); noGlow();
+        g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r * 0.75, Math.PI * 1.1, Math.PI * 1.45); g.stroke();
+    };
+    const planet = (x, y, r, col, ringCol) => {
+        glow(col, 16); const gr = g.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.1, x, y, r); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.3, col); gr.addColorStop(1, '#1a1030');
+        g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAUI); g.fill(); noGlow();
+        g.fillStyle = 'rgba(0,0,0,0.18)'; for (const [dx, dy, rr] of [[-0.3, 0.2, 0.18], [0.3, -0.2, 0.12], [0.15, 0.45, 0.1]]) { g.beginPath(); g.arc(x + dx * r, y + dy * r, rr * r, 0, TAUI); g.fill(); }
+        if (ringCol) { g.strokeStyle = ringCol; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y, r * 1.6, r * 0.45, -0.35, 0, TAUI); g.stroke(); }
+    };
+    const hole = (x, y, r, col) => { spiral(x, y, r * 1.5, col, 1.6, 3); g.fillStyle = '#000'; glow(col, 16); g.beginPath(); g.arc(x, y, r * 0.55, 0, TAUI); g.fill(); noGlow(); ring(x, y, r * 0.6, 2, col); };
+    const footprint = (x, y, a, col) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = col; g.beginPath(); g.ellipse(0, 0, 4, 7, 0, 0, TAUI); g.fill(); for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(-3 + k * 2, -9, 1.3, 0, TAUI); g.fill(); } g.restore(); };
+    const lens = (col) => { ring(36, 36, 18, 5, '#c0c4cc'); g.fillStyle = 'rgba(200,240,255,0.25)'; g.beginPath(); g.arc(36, 36, 16, 0, TAUI); g.fill(); g.strokeStyle = '#8a6a44'; g.lineWidth = 6; g.beginPath(); g.moveTo(49, 49); g.lineTo(60, 60); g.stroke(); beam(40, 40, 78, 78, 6, col); burst(78, 78, 12, col, 8); };
+
+    // what each spell's picture shows
+    const P = {
+        bolt: c => { shot(15, 80, 70, 32, 10, c); star(76, 26, 6, '#fff', 4); },
+        spark: c => { for (const [y, d] of [[30, -6], [50, 0], [70, 6]]) shot(10, 50 + d * 3, 80, y, 6, c); },
+        darts: c => { for (let k = -2; k <= 2; k++) arrow(55 + Math.cos(k * 0.22) * 25, 55 + Math.sin(k * 0.22) * 25 - 10, 22, k * 0.22 - 0.3, c); },
+        snowball: c => { trail(10, 80, 55, 45, 18, '#dff6ff'); orb(58, 42, 22, '#ffffff', '#ffffff'); g.fillStyle = 'rgba(160,200,230,0.5)'; g.beginPath(); g.arc(64, 48, 13, 0, TAUI); g.fill(); snowflake(28, 26, 7, '#bff4ff', 1.6); },
+        shard: c => { trail(10, 85, 60, 40, 8, c); crystal(66, 34, 8, 22, Math.PI / 4, c); },
+        thorns: c => { for (let k = 0; k < 10; k++) { const a = k / 10 * TAUI; crystal(50 + Math.cos(a) * 30, 50 + Math.sin(a) * 30, 3.5, 10, a + Math.PI / 2, c); } orb(50, 50, 9, '#7ddc5a'); },
+        blink: c => { wizard(22, 60, 1, '#6b5cff', 0.35); for (let k = 0; k < 3; k++) trail(28 + k * 6, 55 - k * 6, 64, 40, 3, c); wizard(72, 48, 1.1, '#6b5cff'); star(72, 30, 9, c, 4, 0.3); },
+        swarm: c => { for (let k = 0; k < 6; k++) { const a = -0.9 + k * 0.32; missile(46 + Math.cos(a) * 30, 58 + Math.sin(a) * 30, a, 5.5, c); } },
+        storm: c => { for (let k = 0; k < 9; k++) { const a = -1.3 + k * 0.3, r = 20 + (k % 3) * 12; missile(44 + Math.cos(a) * r, 62 + Math.sin(a) * r, a, 4.2, c); } },
+        rockets: c => { for (let k = 0; k < 3; k++) missile(32 + k * 20, 72 - k * 20, -0.75, 7, c); },
+        ember: c => { for (let k = 0; k < 9; k++) flame(15 + (k * 37) % 72, 20 + (k * 23) % 55, 4 + (k % 3), Math.PI * 0.6, '#ff6a2b', '#ffd23d'); },
+        g4: c => { for (let k = 0; k < 16; k++) flame(8 + (k * 41) % 86, 12 + (k * 29) % 66, 3 + (k % 3), Math.PI * 0.6, '#ff6a2b', '#ffd23d'); },
+        gust: c => { g.strokeStyle = c; g.lineCap = 'round'; glow(c, 8); for (const [y, l] of [[32, 60], [50, 75], [68, 55]]) { g.lineWidth = 4; g.beginPath(); g.moveTo(12, y); g.lineTo(12 + l, y); g.arc(12 + l, y - 8, 8, Math.PI / 2, -Math.PI * 0.8, true); g.stroke(); } noGlow(); },
+        fire: c => { trail(8, 88, 52, 50, 22, '#ff8a2b'); flame(60, 42, 18, -Math.PI * 0.25); },
+        jab: c => { wizard(18, 62, 0.9); bolt(28, 50, 88, 40, 6, c, 5, 3); },
+        frost: c => { snowflake(50, 50, 30, c, 4); ring(50, 50, 38, 3, c); },
+        stspikes: c => { ground(); spikes([20, 38, 56, 74, 90], 0, c); spikes([22, 40, 58, 76], 0, c); spikes([18, 36, 54, 72, 88].map((x, k) => x), 0); for (const [x, h] of [[18, 16], [36, 24], [54, 32], [72, 40], [88, 46]]) spikes([x], h, c); },
+        pebble: c => { trail(8, 70, 55, 52, 14, '#a09080'); rock(62, 50, 16, '#8a8070'); },
+        seekers: c => { for (const [x, y, a] of [[30, 30, 0.6], [55, 62, -0.3], [75, 35, 0.2]]) { g.strokeStyle = rgba(c, 0.6); g.lineWidth = 3; g.beginPath(); g.moveTo(x - 25, y + 20); g.quadraticCurveTo(x - 20, y - 10, x, y); g.stroke(); orb(x, y, 7, c); } },
+        zapring: c => { ring(50, 50, 32, 5, c); for (let k = 0; k < 8; k++) { const a = k / 8 * TAUI; bolt(50 + Math.cos(a) * 26, 50 + Math.sin(a) * 26, 50 + Math.cos(a) * 42, 50 + Math.sin(a) * 42, 3, c, 2, k + 1); } wizard(50, 50, 0.8); },
+        dagger: c => { g.strokeStyle = rgba('#c0c4cc', 0.35); g.lineWidth = 3; g.beginPath(); g.arc(50, 50, 30, -0.5, 4); g.stroke(); blade(40, 58, 30, -0.6, '#dfe4ec', 7); },
+        fpatch: c => { g.fillStyle = rgba('#bff4ff', 0.35); g.beginPath(); g.ellipse(50, 68, 40, 16, 0, 0, TAUI); g.fill(); for (const [x, y] of [[30, 66], [52, 72], [70, 64]]) snowflake(x, y, 7, '#e6f7ff', 2); wizard(50, 48, 0.8, '#c0392b'); },
+        puff: c => { cloud(50, 50, 28, c); for (const [x, y] of [[30, 30], [70, 34], [60, 72]]) orb(x, y, 4, c); },
+        g40: c => { cloud(40, 45, 24, '#d8b26e'); cloud(65, 60, 20, '#c9a05a'); drops(14, '#e8c890', 5, 95, 15, 85, 6); },
+        chain: c => { const pts = [[15, 70], [40, 35], [62, 62], [85, 28]]; for (let k = 0; k < 3; k++) bolt(pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], 5, c, 4, k + 2); for (const [x, y] of pts.slice(1)) wizard(x, y + 10, 0.55, '#c0392b'); },
+        domino: c => { const pts = [[10, 80], [30, 50], [50, 70], [70, 35], [90, 55]]; for (let k = 0; k < 4; k++) bolt(pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], 4, c, 2 + k * 1.6, k + 2); burst(90, 55, 12, c, 8); },
+        stomp: c => { ground(); for (const r of [14, 26, 38]) { g.strokeStyle = rgba(c, 0.9 - r / 50); g.lineWidth = 3; g.beginPath(); g.ellipse(50, 78, r * 1.2, r * 0.35, 0, Math.PI, TAUI); g.stroke(); } g.fillStyle = '#5a3a1e'; g.beginPath(); g.ellipse(50, 70, 14, 7, 0, 0, TAUI); g.fill(); g.fillRect(43, 44, 13, 26); },
+        static: c => { wizard(50, 54, 1); for (let k = 0; k < 7; k++) { const a = k / 7 * TAUI; bolt(50 + Math.cos(a) * 22, 50 + Math.sin(a) * 22, 50 + Math.cos(a + 0.5) * 36, 50 + Math.sin(a + 0.5) * 36, 3, c, 2, k + 3); } },
+        minimet: c => { ground(); meteor(55, 52, 10, c); },
+        hail0: c => { cloud(50, 22, 18, '#9aa8c0'); for (let k = 0; k < 10; k++) { const x = 15 + (k * 31) % 72, y = 40 + (k * 17) % 40; trail(x + 4, y - 10, x, y, 3, '#e6f7ff'); orb(x, y, 3.2, '#e6f7ff'); } },
+        g14: c => { cloud(35, 20, 18, '#8a98b0'); cloud(68, 22, 18, '#8a98b0'); for (let k = 0; k < 18; k++) { const x = 8 + (k * 37) % 86, y = 38 + (k * 19) % 52; trail(x + 4, y - 10, x, y, 3, '#e6f7ff'); orb(x, y, 3.5, '#e6f7ff'); } },
+        dragon: c => dragon(50, 52, 26, c),
+        g79: c => { const cs = ['#ff5a1f', '#7fd8ff', '#fff27a', '#4caf50', '#c77dff']; cs.forEach((cc, k) => dragon(20 + k * 16, 30 + (k % 2) * 34, 11, cc)); },
+        hook: c => { g.strokeStyle = '#9aa4b0'; g.lineWidth = 3; g.setLineDash([5, 3]); g.beginPath(); g.moveTo(10, 75); g.lineTo(62, 40); g.stroke(); g.setLineDash([]); g.strokeStyle = '#dfe4ec'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(62, 40); g.lineTo(72, 30); g.arc(80, 38, 10, -Math.PI * 0.8, Math.PI * 0.4); g.stroke(); wizard(84, 62, 0.7, '#c0392b'); },
+        g75: c => { beam(8, 78, 70, 36, 3, '#c9d6e3'); g.fillStyle = '#dfe4ec'; g.beginPath(); g.moveTo(84, 26); g.lineTo(66, 34); g.lineTo(72, 42); g.closePath(); g.fill(); for (const s of [-1, 1]) { g.beginPath(); g.moveTo(72, 37); g.lineTo(70 + s * 6, 28 + s * 2); g.lineTo(68, 40); g.fill(); } },
+        spikes: c => { ground(); spikes([14, 30, 46, 62, 78, 92], 22, c); for (const x of [22, 54, 86]) { g.fillStyle = 'rgba(255,255,255,0.1)'; g.fillRect(x - 6, 82, 12, 3); } },
+        hole: c => hole(50, 50, 26, c),
+        g13: c => { spiral(50, 55, 40, c, 2, 5); g.fillStyle = rgba(c, 0.4); g.beginPath(); g.ellipse(50, 55, 12, 6, 0, 0, TAUI); g.fill(); },
+        g17: c => { wizard(50, 56, 1, '#c0392b'); g.strokeStyle = c; glow(c, 10); g.lineWidth = 3; for (let k = 0; k < 7; k++) { g.beginPath(); g.moveTo(24 + k * 9, 18); g.lineTo(24 + k * 9, 84); g.stroke(); } g.beginPath(); g.moveTo(20, 18); g.lineTo(80, 18); g.moveTo(20, 84); g.lineTo(80, 84); g.stroke(); noGlow(); bolt(30, 30, 70, 60, 5, c, 2, 4); },
+        g16: c => { g.fillStyle = rgba('#dff6ff', 0.4); g.beginPath(); g.moveTo(5, 85); g.lineTo(95, 55); g.lineTo(95, 68); g.lineTo(5, 98); g.fill(); for (let k = 0; k < 3; k++) trail(8 + k * 8, 78 - k * 4, 60, 60, 4, '#dff6ff'); wizard(68, 52, 1); },
+        orbit: c => { wizard(50, 56, 0.9); for (let k = 0; k < 8; k++) { const a = k / 8 * TAUI; blade(50 + Math.cos(a) * 34, 50 + Math.sin(a) * 34, 12, a + Math.PI / 2, c, 4); } },
+        g30: c => { wizard(50, 56, 0.8); for (let k = 0; k < 8; k++) { const a = k / 8 * TAUI; rock(50 + Math.cos(a) * 34, 50 + Math.sin(a) * 30, 7, '#a08a70', k + 2); } },
+        prison: c => { glow(c, 14); g.fillStyle = '#e8b43d'; g.fillRect(28, 14, 44, 6); g.fillRect(28, 80, 44, 6); noGlow(); g.fillStyle = rgba('#dff6ff', 0.3); g.beginPath(); g.moveTo(32, 20); g.lineTo(68, 20); g.lineTo(52, 50); g.lineTo(68, 80); g.lineTo(32, 80); g.lineTo(48, 50); g.closePath(); g.fill(); g.strokeStyle = '#e8b43d'; g.lineWidth = 2; g.stroke(); g.fillStyle = c; g.beginPath(); g.moveTo(38, 80); g.lineTo(62, 80); g.lineTo(50, 64); g.closePath(); g.fill(); g.fillRect(49, 50, 2, 16); },
+        mines: c => { mine(30, 35, 9, c); mine(70, 32, 9, c); mine(50, 66, 9, c); mine(20, 72, 7, c); mine(80, 70, 7, c); },
+        g63: c => { g.strokeStyle = '#d63031'; g.lineWidth = 12; g.beginPath(); g.arc(50, 42, 20, Math.PI, 0); g.stroke(); g.fillStyle = '#dfe4ec'; g.fillRect(24, 40, 12, 12); g.fillRect(64, 40, 12, 12); mine(30, 76, 6, c); mine(70, 76, 6, c); },
+        star: c => { g.fillStyle = '#05030c'; g.fillRect(0, 0, 100, 100); for (let k = 0; k < 7; k++) { const x = 15 + k * 12, y = 20 + (k * 29) % 50; trail(x - 16, y - 16, x, y, 4, c); star(x, y, 5, c, 5); } },
+        g25: c => { for (let k = 0; k < 5; k++) { const x = 25 + k * 14, y = 30 + (k * 23) % 45; trail(x - 22, y - 22, x, y, 7, c); orb(x, y, 6, c); } },
+        prism: c => { g.fillStyle = 'rgba(255,255,255,0.85)'; g.beginPath(); g.moveTo(45, 30); g.lineTo(60, 62); g.lineTo(30, 62); g.closePath(); g.fill(); beam(5, 52, 42, 47, 6, '#ffffff'); ['#ff4f4f', '#ffb347', '#fff27a', '#7dff4a', '#3fa9ff', '#9b6bff'].forEach((cc, k) => beam(52, 50, 96, 30 + k * 9, 3, cc)); },
+        g9: c => { for (let k = -2; k <= 2; k++) { const a = k * 0.25 - 0.2; trail(20, 70, 20 + Math.cos(a) * 50, 70 + Math.sin(a) * 50 - 20, 3, c); crystal(22 + Math.cos(a) * 58, 70 + Math.sin(a) * 58 - 24, 3.5, 11, a + Math.PI / 2, c); } },
+        cuts: c => { for (let k = 0; k < 6; k++) { const x = 18 + k * 12, y = 25 + (k * 37) % 50; g.strokeStyle = c; glow(c, 10); g.lineWidth = 3; g.beginPath(); g.moveTo(x - 10, y - 10); g.lineTo(x + 14, y + 14); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke(); noGlow(); } },
+        g39: c => { wizard(50, 56, 0.85); g.strokeStyle = '#3f7a34'; g.lineWidth = 5; g.beginPath(); g.arc(50, 50, 34, 0, TAUI); g.stroke(); for (let k = 0; k < 14; k++) { const a = k / 14 * TAUI; crystal(50 + Math.cos(a) * 36, 50 + Math.sin(a) * 36, 2.5, 7, a + Math.PI / 2, '#7ddc5a'); } },
+        g7: c => { for (let k = 0; k < 4; k++) { footprint(20 + k * 18, 75 - k * 15, 0.9, '#3a2a1a'); flame(20 + k * 18, 70 - k * 15, 6, -Math.PI / 2); } },
+        split: c => { const L = [[10, 50, 40, 50]]; for (const [a, b] of [[40, 0.3], [40, -0.3]]) { } arrow(38, 50, 26, 0, c); for (const s of [-1, 1]) { arrow(62, 50 + s * 12, 16, s * 0.3, c); for (const t of [-1, 1]) arrow(86, 50 + s * 12 + t * 8 + s * 6, 12, s * 0.3 + t * 0.2, c); } },
+        g71: c => { for (let k = 0; k < 10; k++) { const a = k / 10 * TAUI, r = 18 + (k % 2) * 16; star(50 + Math.cos(a) * r, 50 + Math.sin(a) * r, 6, '#dfe8f0', 4, 0.3); } },
+        meteor: c => { ground('#3a2020'); for (let k = 0; k < 4; k++) flame(20 + k * 14, 82 - k * 2, 5, -Math.PI / 2); meteor(76, 34, 11, c); },
+        g50: c => { ring(50, 50, 24, 7, c); g.strokeStyle = rgba(c, 0.35); g.lineWidth = 3; g.beginPath(); g.arc(50, 50, 38, 0.3, 2.6); g.stroke(); },
+        g15: c => { wizard(16, 58, 0.9); const gr = g.createLinearGradient(25, 50, 95, 50); gr.addColorStop(0, rgba(c, 0.9)); gr.addColorStop(1, rgba(c, 0.1)); g.fillStyle = gr; g.beginPath(); g.moveTo(25, 48); g.lineTo(95, 22); g.lineTo(95, 78); g.closePath(); g.fill(); for (const [x, y] of [[60, 45], [78, 60], [84, 36]]) snowflake(x, y, 6, '#ffffff', 1.5); },
+        g41: c => { ground(); for (const [x, h] of [[18, 20], [34, 30], [50, 40], [66, 30], [82, 22]]) crystal(x, 80 - h * 0.5, 7, h * 0.8, 0, c); for (const [x, y] of [[30, 20], [70, 18], [50, 12]]) crystal(x, y, 2.5, 6, 0.5, c); },
+        g67: c => { for (let k = 0; k < 3; k++) { g.save(); g.translate(28 + k * 22, 40 + (k % 2) * 22); g.rotate(k * 1.3); g.fillStyle = '#6b4a2b'; g.fillRect(-2, -14, 4, 28); g.fillStyle = '#c0c4cc'; g.beginPath(); g.moveTo(2, -14); g.quadraticCurveTo(16, -10, 14, 2); g.lineTo(2, -4); g.closePath(); g.fill(); g.restore(); } },
+        g2: c => { g.save(); for (let k = 0; k < 7; k++) { const y = 20 + k * 9, w = 8 + k * 3.5; g.strokeStyle = k % 2 ? '#ffd23d' : c; glow(c, 10); g.lineWidth = 4; g.beginPath(); g.ellipse(50 + Math.sin(k) * 4, 92 - y, w, 4, 0, 0, TAUI); g.stroke(); } noGlow(); g.restore(); flame(50, 20, 8, -Math.PI / 2); },
+        g45: c => { const gr = g.createLinearGradient(0, 0, 0, 100); gr.addColorStop(0, rgba(c, 0)); gr.addColorStop(1, rgba(c, 0.9)); g.fillStyle = gr; glow(c, 20); g.fillRect(38, 0, 24, 82); noGlow(); g.fillStyle = '#ffffff'; g.fillRect(46, 0, 8, 82); wizard(50, 70, 0.8, '#c0392b'); },
+        g86: c => { cloud(50, 22, 20, '#7fb8a0'); drops(10, c, 20, 80, 38, 70, 8); g.fillStyle = c; glow(c, 12); g.fillRect(44, 66, 12, 26); g.fillRect(37, 73, 26, 12); noGlow(); },
+        g52: c => { wizard(50, 58, 1.1, '#6b5cff'); ring(50, 22, 12, 3, '#fff6cc'); for (const s of [-1, 1]) { g.fillStyle = 'rgba(255,255,255,0.75)'; g.beginPath(); g.ellipse(50 + s * 22, 52, 16, 8, s * -0.6, 0, TAUI); g.fill(); } star(80, 30, 5, c, 4, 0.3); star(22, 34, 4, c, 4, 0.3); },
+        shadow: c => { g.fillStyle = '#05030c'; g.fillRect(0, 0, 100, 100); wizard(40, 58, 1.1, '#1a1030', 0.8); g.strokeStyle = c; g.lineWidth = 3; g.globalAlpha = 0.6; g.beginPath(); g.moveTo(26, 30); g.quadraticCurveTo(40, 20, 52, 34); g.stroke(); g.globalAlpha = 1; blade(56, 46, 26, -0.5, c, 6); },
+        starshield: c => { wizard(50, 58, 0.9); shield(50, 50, 36, c); star(50, 22, 7, '#fff6cc'); },
+        g89: c => { wizard(50, 58, 0.9); shield(50, 50, 36, c); },
+        timebomb: c => { bomb(46, 58, 22, '#3a3a44'); clock(46, 58, 12, c); },
+        g81: c => { clock(50, 50, 34, c, [0, 0]); g.fillStyle = '#fff'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('10', 50, 52); },
+        zigzag: c => { const pts = [[10, 80], [32, 40], [54, 70], [78, 28]]; zig(pts, c, 6); for (const [x, y] of pts.slice(1)) burst(x, y, 7, c, 8); wizard(86, 30, 0.6); },
+        g24: c => { const pts = [[10, 70], [35, 30], [60, 65], [88, 30]]; zig(pts, c, 7); for (const [x, y] of pts.slice(1)) wizard(x, y + 8, 0.5, '#c0392b'); },
+        phantoms: c => { for (let k = 0; k < 4; k++) wizard(18 + k * 22, 60 - (k % 2) * 8, 0.9, c, 0.45 + k * 0.12); for (let k = 0; k < 3; k++) shot(30 + k * 22, 40, 44 + k * 22, 30, 3, '#e2ccff'); },
+        bowgun: c => { g.strokeStyle = '#7a4a26'; g.lineWidth = 4; g.beginPath(); g.arc(30, 50, 26, -1.1, 1.1); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 1; g.beginPath(); g.moveTo(42, 27); g.lineTo(42, 73); g.stroke(); for (let k = 0; k < 4; k++) arrow(60 + k * 10, 30 + k * 13, 14, 0.1, c); },
+        arrows: c => { for (let k = 0; k < 14; k++) { const a = k / 14 * TAUI; arrow(50 + Math.cos(a) * 36, 50 + Math.sin(a) * 36, 14, a, c); } orb(50, 50, 8, c); },
+        marrow: c => { arrow(70, 32, 50, -0.6, '#ffb347'); flame(72, 30, 9, -0.6 + Math.PI, '#ff6a2b'); burst(80, 26, 10, c, 8); },
+        g27: c => { spiral(50, 50, 42, c, 1.5, 3); for (let k = 0; k < 10; k++) { const a = k * 0.9, r = 8 + k * 3.5; orb(50 + Math.cos(a) * r, 50 + Math.sin(a) * r, 3, '#ffffff'); } },
+        g68: c => { wizard(32, 60, 0.9); beam(40, 52, 86, 18, 7, c); g.strokeStyle = rgba(c, 0.3); g.lineWidth = 3; g.beginPath(); g.arc(40, 52, 50, -1.4, 0.3); g.stroke(); },
+        g20: c => { wizard(50, 66, 0.9); g.fillStyle = '#e8b43d'; g.beginPath(); g.moveTo(32, 36); g.lineTo(36, 22); g.lineTo(43, 30); g.lineTo(50, 18); g.lineTo(57, 30); g.lineTo(64, 22); g.lineTo(68, 36); g.closePath(); g.fill(); bolt(22, 10, 14, 60, 4, c, 3, 3); bolt(80, 10, 88, 62, 4, c, 3, 5); cloud(50, 10, 14, '#8a98b0'); },
+        g72: c => { wizard(14, 60, 0.85); for (let k = 0; k < 7; k++) flame(30 + k * 9, 52 - k * 1.5 + Math.sin(k) * 4, 4 + k * 1.3, 0); },
+        g73: c => { g.fillStyle = '#3a3a44'; g.fillRect(12, 40, 30, 22); for (let k = 0; k < 4; k++) { g.fillStyle = '#9aa4b0'; g.fillRect(40, 42 + k * 5, 22, 3); } for (let k = 0; k < 6; k++) shot(64 + k * 6, 50 + (k % 3 - 1) * 8, 70 + k * 6, 50 + (k % 3 - 1) * 8, 2.5, c); burst(64, 50, 6, '#ffd23d', 6); },
+        cminigun: c => { cubes([[24, 46], [32, 50], [24, 56]], 6, '#3a5a7a'); for (let k = 0; k < 3; k++) { g.fillStyle = '#9aa4b0'; g.fillRect(36, 44 + k * 5, 22, 3); } for (let k = 0; k < 5; k++) cubes([[64 + k * 7, 48 + (k % 2) * 4]], 2.6, c); burst(60, 49, 6, '#ffd23d', 6); },
+        statue: c => { g.fillStyle = rgba(c, 0.35); glow(c, 14); g.fillRect(28, 14, 44, 74); noGlow(); wizard(50, 62, 1.1, '#9ec8e0'); g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 2; g.strokeRect(28, 14, 44, 74); g.beginPath(); g.moveTo(34, 20); g.lineTo(44, 34); g.stroke(); },
+        g43: c => { ground('#2a1a1a'); g.strokeStyle = c; glow(c, 16); g.lineWidth = 6; g.beginPath(); g.moveTo(5, 88); g.lineTo(25, 82); g.lineTo(42, 90); g.lineTo(60, 80); g.lineTo(78, 88); g.lineTo(96, 82); g.stroke(); noGlow(); for (const x of [25, 60, 85]) flame(x, 74, 7, -Math.PI / 2); },
+        g76: c => { trail(5, 70, 55, 50, 26, '#c0c4cc'); g.fillStyle = '#2a2a33'; g.beginPath(); g.arc(62, 48, 16, 0, TAUI); g.fill(); g.fillStyle = 'rgba(255,255,255,0.3)'; g.beginPath(); g.arc(56, 42, 5, 0, TAUI); g.fill(); },
+        g37: c => { ground('#1f2a1a'); vine(10, 85, 50, 30); vine(90, 85, 50, 34); vine(30, 90, 70, 45); wizard(50, 50, 0.8, '#c0392b'); },
+        g8: c => lens(c),
+        skycrack: c => { g.fillStyle = '#05030c'; g.fillRect(0, 0, 100, 100); bolt(10, 15, 90, 25, 9, c, 3, 9); beam(50, 20, 50, 92, 10, c); ground(); },
+        tsunami: c => wave(c),
+        g10: c => { wave(c, 70, 50); },
+        g19: c => { wizard(16, 66, 0.85); g.strokeStyle = c; glow(c, 12); g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(22, 58); g.bezierCurveTo(40, 10, 70, 90, 92, 30); g.stroke(); noGlow(); burst(92, 30, 8, c, 8); },
+        g49: c => { ground('#1a1028'); hand(28, 70, 14); hand(72, 72, 14); hand(50, 56, 12); },
+        g1: c => { ground('#2a1a1a'); for (const x of [22, 52, 80]) { g.fillStyle = c; glow(c, 14); g.beginPath(); g.moveTo(x - 8, 82); g.quadraticCurveTo(x, 10, x + 8, 82); g.fill(); noGlow(); flame(x, 30, 7, -Math.PI / 2); } },
+        breach: c => { ground('#2a1a1a'); g.fillStyle = '#5a3a2a'; g.beginPath(); g.moveTo(20, 82); g.lineTo(42, 40); g.lineTo(58, 40); g.lineTo(80, 82); g.fill(); burst(50, 34, 16, c, 10); for (const [x, y] of [[30, 20], [70, 16], [50, 8]]) rock(x, y, 4, '#ff7a2b'); },
+        laserweb: c => { for (let k = 0; k < 12; k++) { const a = k / 12 * TAUI + 0.1; beam(50, 50, 50 + Math.cos(a) * 50, 50 + Math.sin(a) * 50, 3, c); } orb(50, 50, 9, c); },
+        skylasers: c => { for (const x of [20, 40, 60, 80]) { beam(x + 8, 0, x, 84, 5, c); burst(x, 84, 6, c, 6); } },
+        g42: c => { g.fillStyle = '#4a3420'; g.beginPath(); g.ellipse(50, 66, 42, 20, 0, 0, TAUI); g.fill(); g.fillStyle = '#6b4a2b'; for (const [x, y, r] of [[34, 62, 6], [58, 70, 8], [70, 58, 4]]) { g.beginPath(); g.ellipse(x, y, r, r * 0.5, 0, 0, TAUI); g.fill(); } wizard(50, 54, 0.9, '#c0392b'); g.fillStyle = '#4a3420'; g.fillRect(36, 60, 28, 14); },
+        g54: c => { sword(50, 8, 56, Math.PI / 2, '#fff6cc'); ground(); burst(50, 80, 12, c, 10); },
+        g70: c => { beam(4, 50, 96, 50, 6, c); burst(80, 50, 10, c, 8); },
+        railv: c => { for (const y of [24, 40, 56, 72]) beam(4, y, 96, y - 8, 4, c); },
+        g90: c => { g.strokeStyle = c; g.lineWidth = 4; g.lineCap = 'round'; for (const [y, l] of [[30, 50], [70, 40]]) { g.beginPath(); g.moveTo(10, y); g.lineTo(10 + l, y); g.arc(10 + l, y - 7, 7, Math.PI / 2, -Math.PI * 0.8, true); g.stroke(); } g.fillStyle = '#ff4f6d'; glow('#ff4f6d', 12); g.beginPath(); g.moveTo(70, 72); g.bezierCurveTo(50, 56, 56, 38, 70, 48); g.bezierCurveTo(84, 38, 90, 56, 70, 72); g.fill(); noGlow(); },
+        crain: c => { for (let k = 0; k < 6; k++) { const x = 15 + k * 14, y = 20 + (k * 31) % 50; trail(x - 10, y - 18, x, y, 5, c); cubes([[x, y]], 4, c); } },
+        g69: c => { for (let k = 0; k < 6; k++) { const a = -1.0 + k * 0.32; missile(26 + Math.cos(a) * 44, 72 + Math.sin(a) * 44, a, 5, c); } },
+        mcloner: c => { for (let k = 0; k < 9; k++) { const x = 14 + (k * 29) % 74, y = 16 + (k * 37) % 66; missile(x, y, Math.PI / 2 + 0.3, 4, c); } },
+        g21: c => { orb(50, 50, 30, c); for (let k = 0; k < 6; k++) { const a = k; bolt(50, 50, 50 + Math.cos(a) * 30, 50 + Math.sin(a) * 30, 3, '#ffffff', 1.5, k + 1); } },
+        vmist: c => { cloud(50, 48, 30, c); for (const [x, y] of [[30, 76], [50, 82], [70, 74]]) { g.fillStyle = c; g.beginPath(); g.moveTo(x, y - 8); g.quadraticCurveTo(x + 5, y, x, y + 3); g.quadraticCurveTo(x - 5, y, x, y - 8); g.fill(); } },
+        gren: c => { for (let k = 0; k < 5; k++) { const a = -0.8 + k * 0.4; orb(50 + Math.cos(a) * 30, 60 + Math.sin(a) * 30, 7, c); } },
+        g83: c => { const cs = ['#ff4f4f', '#ffb347', '#fff27a', '#7dff4a', '#3fa9ff', '#9b6bff']; cs.forEach((cc, k) => beam(6, 50 - 10 + k * 4, 96, 50 - 25 + k * 10, 3 + k * 0.6, cc)); orb(8, 50, 8, '#ffffff'); },
+        g38: c => { ground(); rock(55, 54, 24, '#8a8070', 11); for (const y of [44, 56, 68]) { g.strokeStyle = 'rgba(255,255,255,0.3)'; g.lineWidth = 2; g.beginPath(); g.moveTo(5, y); g.lineTo(25, y); g.stroke(); } },
+        g12: c => { g.fillStyle = 'rgba(230,247,255,0.12)'; g.fillRect(0, 0, 100, 100); for (const [x, y, r] of [[25, 28, 10], [70, 22, 8], [50, 55, 14], [20, 72, 7], [78, 70, 10]]) snowflake(x, y, r, '#e6f7ff', 2); },
+        dark: c => { for (const [x, y, r] of [[28, 34, 11], [70, 30, 9], [54, 66, 13]]) { glow(c, 16); g.fillStyle = '#05030c'; g.beginPath(); g.arc(x, y, r, 0, TAUI); g.fill(); g.strokeStyle = c; g.lineWidth = 2.5; g.stroke(); noGlow(); } },
+        rod: c => { ground(); g.fillStyle = '#9aa4b0'; g.fillRect(47, 22, 6, 58); g.fillStyle = '#e8b43d'; g.beginPath(); g.moveTo(44, 24); g.lineTo(50, 10); g.lineTo(56, 24); g.closePath(); g.fill(); bolt(50, 14, 20, 76, 5, c, 3, 3); bolt(50, 14, 84, 74, 5, c, 3, 6); },
+        cryo: c => { g.fillStyle = '#9aa4b0'; g.fillRect(38, 26, 24, 46); g.fillStyle = c; glow(c, 12); g.fillRect(41, 34, 18, 30); noGlow(); g.fillStyle = '#5a6470'; g.fillRect(36, 22, 28, 6); g.fillRect(36, 70, 28, 6); snowflake(50, 49, 7, '#ffffff', 2); for (const [x, y] of [[20, 30], [82, 64], [80, 26]]) snowflake(x, y, 6, c, 1.6); },
+        hammer: c => { hammer(54, 40, -0.6, 18, '#c9c9c9'); bolt(64, 20, 84, 50, 4, c, 3, 3); bolt(40, 22, 20, 46, 4, c, 3, 5); },
+        cluster: c => { meteor(40, 38, 13, c); for (const [x, y] of [[70, 64], [82, 46], [60, 82], [84, 76]]) orb(x, y, 5, c); },
+        battery: c => { g.fillStyle = '#3a3a44'; g.fillRect(34, 30, 32, 52); g.fillRect(44, 24, 12, 6); g.fillStyle = c; glow(c, 14); g.fillRect(38, 48, 24, 30); noGlow(); bolt(50, 40, 50, 70, 3, '#1a1030', 3, 2); for (const s of [-1, 1]) bolt(50 + s * 18, 30, 50 + s * 44, 10, 4, c, 2.5, 4); },
+        gwbow: c => { hole(64, 58, 16, c); arrow(64, 58, 40, -0.6, '#dfe4ec'); },
+        g23: c => { cloud(30, 16, 16, '#5a6478'); cloud(70, 16, 16, '#5a6478'); for (const x of [18, 42, 64, 86]) bolt(x, 20, x + 4, 88, 6, c, 3, x); },
+        phoenix: c => { glow(c, 18); g.fillStyle = c; g.beginPath(); g.moveTo(50, 30); g.quadraticCurveTo(20, 20, 6, 40); g.quadraticCurveTo(30, 42, 44, 52); g.lineTo(50, 82); g.lineTo(56, 52); g.quadraticCurveTo(70, 42, 94, 40); g.quadraticCurveTo(80, 20, 50, 30); g.fill(); noGlow(); flame(50, 82, 8, Math.PI / 2); g.fillStyle = '#ffd23d'; g.beginPath(); g.arc(50, 32, 5, 0, TAUI); g.fill(); },
+        g31: c => { for (const x of [28, 72]) { wizard(x, 46, 0.8, '#c0392b'); g.strokeStyle = c; g.lineWidth = 3; g.beginPath(); g.moveTo(x, 80); g.lineTo(x, 60); g.stroke(); g.fillStyle = c; g.beginPath(); g.moveTo(x - 5, 64); g.lineTo(x, 56); g.lineTo(x + 5, 64); g.fill(); } ring(50, 86, 40, 2, c); },
+        crush: c => { planet(50, 38, 26, c, '#ffe9a8'); ground(); for (const x of [20, 80]) { g.strokeStyle = 'rgba(255,255,255,0.4)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, 76); g.lineTo(x + (x < 50 ? -8 : 8), 70); g.stroke(); } },
+        g26: c => { planet(54, 40, 30, '#f2f2e6'); ground(); g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(54, 82, 30, 5, 0, 0, TAUI); g.fill(); },
+        g5: c => { ring(50, 50, 36, 6, c); for (let k = 0; k < 12; k++) { const a = k / 12 * TAUI; flame(50 + Math.cos(a) * 36, 50 + Math.sin(a) * 36, 5, -Math.PI / 2); } },
+        toxic: c => { g.fillStyle = '#e8b43d'; g.fillRect(32, 30, 36, 46); g.fillStyle = '#8a6a20'; g.fillRect(32, 40, 36, 3); g.fillRect(32, 62, 36, 3); radiation(50, 53, 10, '#1a1030'); cloud(70, 76, 16, c); cloud(28, 80, 12, c); },
+        leak: c => { g.fillStyle = '#5a6470'; g.fillRect(36, 30, 28, 44); radiation(50, 52, 12, c); g.strokeStyle = '#1a1030'; g.lineWidth = 2; g.beginPath(); g.moveTo(40, 34); g.lineTo(48, 44); g.lineTo(44, 50); g.stroke(); ring(50, 52, 42, 3, c); },
+        sun: c => { for (let k = 0; k < 12; k++) { const a = k / 12 * TAUI; beam(50 + Math.cos(a) * 26, 50 + Math.sin(a) * 26, 50 + Math.cos(a) * 44, 50 + Math.sin(a) * 44, 4, c); } orb(50, 50, 26, c, '#fff6d6'); },
+        nova: c => { burst(50, 50, 46, c, 16); ring(50, 50, 30, 3, '#ffffff'); },
+        g34: c => { g.fillStyle = '#fff'; g.fillRect(0, 0, 100, 100); burst(50, 50, 48, '#ffd23d', 18); orb(50, 50, 22, '#ffffff'); },
+        ccage: c => { wizard(50, 58, 0.9, '#c0392b'); const pts = []; for (let k = 0; k < 8; k++) { pts.push([22 + k * 8, 22]); pts.push([22 + k * 8, 82]); } for (let y = 30; y < 82; y += 9) { pts.push([22, y]); pts.push([78, y]); } cubes(pts, 3.2, c); },
+        curse: c => { skull(50, 48, 22, c); spiral(50, 50, 44, rgba(c, 1), 1, 2); },
+        sing: c => { hole(50, 50, 22, c); g.fillStyle = '#3a3a44'; g.beginPath(); g.arc(50, 50, 9, 0, TAUI); g.fill(); },
+        e500: c => { g.fillStyle = '#05030c'; g.fillRect(0, 0, 100, 100); for (let k = 0; k < 12; k++) { g.fillStyle = k % 3 ? rgba(c, 0.6) : 'rgba(255,40,80,0.6)'; g.fillRect((k * 37) % 90, (k * 23) % 90, 8 + (k % 4) * 6, 3 + (k % 3) * 2); } g.fillStyle = c; g.font = 'bold 22px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; glow(c, 12); g.fillText('500', 50, 52); noGlow(); },
+        cfist: c => { const pts = []; for (let x = 0; x < 4; x++) for (let y = 0; y < 3; y++) pts.push([44 + x * 9, 36 + y * 10 + x * 2]); pts.push([36, 50], [36, 60]); for (let k = 0; k < 4; k++) pts.push([14 + k * 6, 56]); cubes(pts, 4.5, c); burst(84, 44, 9, '#ffffff', 8); },
+        g36: c => { ground('#3a2a1a'); g.strokeStyle = '#120a06'; g.lineWidth = 3; for (const [x0, x1] of [[10, 40], [45, 70], [70, 95]]) { g.beginPath(); g.moveTo(x0, 80); g.lineTo((x0 + x1) / 2, 92); g.lineTo(x1, 84); g.stroke(); } rock(30, 50, 8, '#8a6a44', 3); rock(70, 44, 10, '#8a6a44', 6); for (const y of [30, 40]) { g.strokeStyle = 'rgba(255,255,255,0.4)'; g.lineWidth = 2; g.beginPath(); g.moveTo(10, y); g.lineTo(20, y + 4); g.moveTo(90, y); g.lineTo(80, y + 4); g.stroke(); } },
+        fusion: c => { orb(50, 50, 24, c, '#fff6d6'); for (const t of [0, 1.1, 2.2]) { g.strokeStyle = rgba(c, 0.8); g.lineWidth = 2.5; g.beginPath(); g.ellipse(50, 50, 40, 12, t, 0, TAUI); g.stroke(); } },
+        collider: c => { trail(0, 50, 34, 50, 16, c); trail(100, 50, 66, 50, 16, '#5cc8ff'); orb(38, 50, 12, c); orb(62, 50, 12, '#5cc8ff'); burst(50, 50, 18, '#ffffff', 10); },
+        arain: c => { for (let k = 0; k < 9; k++) { const x = 12 + (k * 29) % 78, y = 14 + (k * 41) % 66; trail(x - 6, y - 14, x, y, 5, c); orb(x, y, 7, c); } },
+        g77: c => { g.fillStyle = '#2a1a1a'; g.fillRect(0, 0, 100, 100); g.fillStyle = '#ff5a1f'; glow('#ff5a1f', 20); g.beginPath(); g.moveTo(0, 46); g.lineTo(30, 52); g.lineTo(55, 42); g.lineTo(80, 54); g.lineTo(100, 48); g.lineTo(100, 56); g.lineTo(80, 62); g.lineTo(55, 50); g.lineTo(30, 60); g.lineTo(0, 54); g.closePath(); g.fill(); noGlow(); },
+        nuke: c => { g.fillStyle = '#5a3a1e'; g.fillRect(24, 50, 52, 32); g.fillStyle = '#3a2410'; g.fillRect(40, 44, 20, 8); radiation(50, 66, 11, c); burst(50, 22, 16, '#ff7a2b', 10); },
+        chammer: c => { const pts = []; for (let x = 0; x < 5; x++) for (let y = 0; y < 3; y++) pts.push([30 + x * 9, 20 + y * 9 + x * 2]); for (let y = 0; y < 5; y++) pts.push([50, 50 + y * 8]); cubes(pts, 4.5, c); },
+        csword: c => { const pts = []; for (let k = 0; k < 10; k++) pts.push([22 + k * 6, 78 - k * 6]); pts.push([20, 70], [30, 84], [14, 86]); cubes(pts, 4, c); },
+        glitch: c => { g.fillStyle = '#05030c'; g.fillRect(0, 0, 100, 100); g.fillStyle = '#ffffff'; glow(c, 20); g.beginPath(); g.moveTo(20, 10); g.lineTo(56, 46); g.lineTo(44, 54); g.lineTo(80, 90); g.lineTo(40, 58); g.lineTo(52, 50); g.closePath(); g.fill(); noGlow(); dragon(62, 30, 14, c); },
+        csplit: c => { cubes([[50, 30], [42, 34], [58, 34], [50, 38]], 5, c); for (const [x, y] of [[20, 70], [40, 80], [60, 80], [80, 70], [50, 62]]) cubes([[x, y]], 4, c); g.strokeStyle = rgba(c, 0.6); g.lineWidth = 1.5; g.setLineDash([3, 3]); for (const [x, y] of [[20, 70], [40, 80], [60, 80], [80, 70]]) { g.beginPath(); g.moveTo(50, 40); g.lineTo(x, y); g.stroke(); } g.setLineDash([]); },
+        cbomb: c => { const pts = []; for (let k = 0; k < 40; k++) { const a = k * 2.4, r = 6 + (k % 7) * 4; pts.push([50 + Math.cos(a) * r, 54 + Math.sin(a) * r * 0.9]); } cubes(pts, 3.2, c); star(74, 22, 7, '#ffd23d', 6); g.strokeStyle = '#c9a24a'; g.lineWidth = 2; g.beginPath(); g.moveTo(60, 30); g.quadraticCurveTo(66, 20, 72, 22); g.stroke(); },
+        chole: c => { hole(50, 50, 22, c); for (let k = 0; k < 14; k++) { const a = k * 0.9, r = 30 + (k % 3) * 6; cubes([[50 + Math.cos(a) * r, 50 + Math.sin(a) * r]], 3, '#1ec8ff'); } },
+    };
+    // anything not listed: a glowing orb in its colour
+    const fallback = c => shot(15, 80, 65, 38, 14, c);
+    const cache = new Map();
+    function paint(S, size = 96) {
+        const cv = document.createElement('canvas'); cv.width = cv.height = size; g = cv.getContext('2d');
+        g.save(); g.scale(size / 100, size / 100);
+        const c = S.col && /^#[0-9a-f]{6}$/i.test(S.col) ? S.col : (S.fx && S.fx[0] && S.fx[0].col) || '#b07cff';
+        bg(c);
+        try { (P[S.id] || fallback)(c); } catch (e) { fallback(c); }
+        g.restore();
+        // rim light
+        g.strokeStyle = 'rgba(255,255,255,0.12)'; g.lineWidth = 2; g.strokeRect(1, 1, size - 2, size - 2);
+        return cv;
+    }
+    function url(S) { if (!cache.has(S.id)) cache.set(S.id, paint(S).toDataURL('image/png')); return cache.get(S.id); }
+    // one stylesheet rule per spell (.si-<id>), so the spell bar's HTML stays short
+    let sheet = null;
+    function install() {
+        if (sheet) return;
+        const st = document.createElement('style'); document.head.appendChild(st); sheet = st.sheet;
+        for (const S of SPELLS) { try { sheet.insertRule(`.si-${S.id}{background-image:url(${url(S)})}`, sheet.cssRules.length); } catch (e) {} }
+    }
+    const tag = (S, cls = '') => `<span class="si si-${S.id} ${cls}"></span>`;
+    return { paint, url, install, tag };
+})();
 // More spells, more mana: the bar grows by 20 with every spell past Starfall (100 at the start, 740 with them all)
 const wizManaMax = f => WAND.mana + Math.max(0, ((f.wiz && f.wiz.unlocked) || 1) - 10) * 20;
 // The wand's tip glows brighter and changes colour as you unlock more: white, green, blue, purple, gold, then rainbow
@@ -12636,7 +13020,7 @@ function wwUnlocked(f, i) {
     const S = SPELLS[i], bar = wwBar();
     if (bar.length < WW.MAX && !bar.includes(i)) { bar.push(i); wwSetBar(bar); }
     if (f !== G.player) return;
-    showBanner(`SPELL UNLOCKED: ${S.icon} ${S.name.toUpperCase()}`, false, 'You can use it from your next game');
+    showBanner(`SPELL UNLOCKED: ${S.name.toUpperCase()}`, false, 'You can use it from your next game');
     Sound.tone(660, 0.18, 'sine', 0.12, 1320); Sound.tone(990, 0.3, 'triangle', 0.08, 1980);
     G.flash = Math.max(G.flash, 0.3); G.flashColor = S.rgb || '210,125,255';
     if (inView(f.x, f.y, 100)) burst(f.x, f.y, 20, S.col || '#d27dff', 260, 'glow');
@@ -12648,7 +13032,7 @@ function unlockSpell(f) {
     W.cd[W.unlocked - 1] = 0;
     if (inView(f.x, f.y, 100)) { G.particles.push({ type: 'ring', x: f.x, y: f.y, vx: 0, vy: 0, life: 0.6, max: 0.6, size: 90, color: S.col }); burst(f.x, f.y, 20, S.col, 260, 'glow'); }
     if (f === G.player) {
-        showBanner(`NEW SPELL: ${S.icon} ${S.name.toUpperCase()}`, false, TOUCH.enabled ? 'Tap it on your spell bar to pick it' : W.unlocked - 1 <= 9 ? `Press ${W.unlocked - 1} or click it on your spell bar to pick it` : 'Scroll your spell bar and click it to pick it');
+        showBanner(`NEW SPELL: ${S.name.toUpperCase()}`, false, TOUCH.enabled ? 'Tap it on your spell bar to pick it' : W.unlocked - 1 <= 9 ? `Press ${W.unlocked - 1} or click it on your spell bar to pick it` : 'Scroll your spell bar and click it to pick it');
         Sound.tone(660, 0.18, 'sine', 0.12, 1320); Sound.tone(990, 0.3, 'triangle', 0.08, 1980);
         G.flash = Math.max(G.flash, 0.3); G.flashColor = S.rgb;
     }
@@ -12722,7 +13106,7 @@ function selectSpell(f, i) {
     if (W.sel === i && S.id === 'nano' && nanoReady(f)) { nanoNextForm(f); return; }  // (Nanoswarm out: picking it again switches what the cubes make)
     W.sel = i;
     if (f === G.player) {
-        addFloat(f.x, f.y - 46, `${S.icon} ${S.name}`, S.col); Sound.tone(720, 0.06, 'sine', 0.05, 980);
+        addFloat(f.x, f.y - 46, S.name, S.col); Sound.tone(720, 0.06, 'sine', 0.05, 980);
         const bar = $('hotbar'), el = bar.children[W.bar ? W.bar.indexOf(i) : i];
         if (el) { const br = bar.getBoundingClientRect(), er = el.getBoundingClientRect(); if (er.left < br.left + 10) bar.scrollLeft -= br.left + 14 - er.left; else if (er.right > br.right - 10) bar.scrollLeft += er.right - br.right + 14; }
     }
@@ -12755,7 +13139,7 @@ function castSpell0(f, i, opt) {
         Z.shots.push(s);
         if (twin) { const b = 0.14, c = Math.cos(b), n = Math.sin(b); Z.shots.push(Object.assign({}, s, { vx: s.vx * c - s.vy * n, vy: s.vx * n + s.vy * c, x: s.x - sa * 14, y: s.y + ca * 14, trail: [], twin: true })); }
     };
-    if (i > 9 && f === G.player && !free) showBanner(`${S.icon} ${S.name.toUpperCase()}`, false, '');
+    if (i > 9 && f === G.player && !free) showBanner(S.name.toUpperCase(), false, '');
     switch (S.id) {
         case 'bolt':
             shot({ k: 'bolt', vx: ca * 1300, vy: sa * 1300, life: 0.75 });
@@ -13979,7 +14363,7 @@ const GEN_RAINBOW = ['#ff3b3b', '#ff9d2b', '#ffe92b', '#3bff6b', '#2bc8ff', '#5b
 function castGen(f, S, aim, tgt, pw, vol) {
     const X = genZ(), W = CONFIG.WORLD_SIZE, a = Math.atan2(aim.y - f.y, aim.x - f.x), me = f === G.player;
     const ax = clamp(aim.x, 60, W - 60), ay = clamp(aim.y, 60, W - 60);
-    const told = (t, sub) => { if (t === G.player && G.mode === 'playing') showBanner(`${S.icon} ${S.name.toUpperCase()}`, true, sub || ''); };
+    const told = (t, sub) => { if (t === G.player && G.mode === 'playing') showBanner(S.name.toUpperCase(), true, sub || ''); };
     Sound.tone(300 + (S.name.length * 53) % 900, 0.3, 'triangle', 0.06 * vol, 600 + (S.name.length * 97) % 1400);
     for (const e of S.fx) {
         const run = () => { if (!f.dead) genOne(f, S, e, a, ax, ay, tgt, pw, vol, me, told); };
@@ -14104,7 +14488,7 @@ function genOne(f, S, e, a, ax, ay, tgt, pw, vol, me, told) {
             if (e.echo) B.echo = e.echo;
             if (e.heal) X.objs.push({ kind: 'zone', owner: f, S, e: { R: 1, look: 'none', friendly: true }, x: f.x, y: f.y, follow: f, born: G.time, until: G.time + e.healDur, dps: 0, dpsEnd: 0, heal: e.heal * pw, hitAt: new Map() });
             if (inView(f.x, f.y, 100)) { burst(f.x, f.y, 24, e.col, 260, 'glow'); G.particles.push({ type: 'ring', x: f.x, y: f.y, vx: 0, vy: 0, life: 0.5, max: 0.5, size: 80, color: e.col }); }
-            if (me) addFloat(f.x, f.y - 50, `${S.icon} ${S.name}`, e.col);
+            if (me) addFloat(f.x, f.y - 50, S.name, e.col);
             break;
         }
         case 'strike':
@@ -16343,7 +16727,7 @@ function wizHotbar(p) {
         const sub = cursed ? '💀 cursed' : !open ? `🔒 ${fmtBig(S.at)}` : left > 0 ? (S.id === 'nano' && nanoReady(p) ? `${nanoForm(p).icon} ${nanoForm(p).name}` : `${(left / 1000).toFixed(left < 10000 ? 1 : 0)}s`) : poor ? 'mana' : S.mana ? `${S.mana} mana` : 'free';
         const key = TOUCH.enabled ? '' : W.bar ? (k < 9 ? String(k + 1) : k === 9 ? '0' : '') : i === 0 ? '0' : i <= 9 ? String(i) : '';
         const cdk = open && left > 0 ? clamp(left / S.cd, 0, 1) : 0;
-        html += `<div class="slot spell${i === (W.sel || 0) ? ' sel' : ''}${open && !cursed ? '' : ' locked'}${open && !cursed && !left && !poor ? ' ready' : ''}" style="--c:${S.col};--cd:${cdk};--r:${S.tier && SPELL_RARITY[S.tier] ? SPELL_RARITY[S.tier].col : 'transparent'}"><span class="key">${key}</span><span class="icon">${S.icon}</span><span class="name">${S.name}</span><span class="sub">${sub}</span></div>`;
+        html += `<div class="slot spell${i === (W.sel || 0) ? ' sel' : ''}${open && !cursed ? '' : ' locked'}${open && !cursed && !left && !poor ? ' ready' : ''}" style="--c:${S.col};--cd:${cdk};--r:${S.tier && SPELL_RARITY[S.tier] ? SPELL_RARITY[S.tier].col : 'transparent'}"><span class="key">${key}</span><span class="icon">${SpellArt.tag(S)}</span><span class="name">${S.name}</span><span class="sub">${sub}</span></div>`;
     }
     return html;
 }
@@ -22355,6 +22739,7 @@ if (WAND_GAME) {
     const showFoes = () => { $('wand-foes-value').textContent = foes.value; };
     foes.addEventListener('input', () => { showFoes(); try { localStorage.setItem('ww_foes', foes.value); } catch (e) {} });
     showFoes();
+    SpellArt.install();
     // The home screen: how many spells you've unlocked, and the 20 you're bringing
     const showHome = () => {
         const open = wwOpenCount(), bar = wwBar();
@@ -22362,13 +22747,13 @@ if (WAND_GAME) {
         $('my-count').textContent = `${bar.length} / ${WW.MAX}`;
         $('my-total').textContent = fmtBig(WW.total);
         let h = '';
-        for (let k = 0; k < WW.MAX; k++) { const S = SPELLS[bar[k]]; h += S ? `<div class="my-slot" data-i="${bar[k]}" style="--c:${SPELL_RARITY[S.tier].col}" title="${S.name}">${S.icon}</div>` : '<div class="my-slot empty">+</div>'; }
+        for (let k = 0; k < WW.MAX; k++) { const S = SPELLS[bar[k]]; h += S ? `<div class="my-slot" data-i="${bar[k]}" style="--c:${SPELL_RARITY[S.tier].col}" title="${S.name}">${SpellArt.tag(S)}</div>` : '<div class="my-slot empty">+</div>'; }
         $('my-grid').innerHTML = h;
         // the next spell to unlock, and how close you are
         const nx = SPELLS[open], prev = open > WW.START ? SPELLS[open - 1].at : 0;
         $('next-unlock').classList.toggle('done', !nx);
         if (nx) {
-            $('nu-name').innerHTML = `NEXT: ${nx.icon} ${nx.name} <em style="color:${SPELL_RARITY[nx.tier].col}">${SPELL_RARITY[nx.tier].name}</em>`;
+            $('nu-name').innerHTML = `NEXT: ${SpellArt.tag(nx, 'si-inline')} ${nx.name} <em style="color:${SPELL_RARITY[nx.tier].col}">${SPELL_RARITY[nx.tier].name}</em>`;
             $('nu-num').textContent = `${fmtBig(WW.total)} / ${fmtBig(nx.at)}`;
             $('nu-fill').style.width = `${clamp((WW.total - prev) / Math.max(1, nx.at - prev), 0, 1) * 100}%`;
         } else { $('nu-name').textContent = '🏆 EVERY SPELL UNLOCKED'; $('nu-num').textContent = fmtBig(WW.total); $('nu-fill').style.width = '100%'; }
@@ -22387,12 +22772,13 @@ if (WAND_GAME) {
         pickI = i;
         const S = SPELLS[i], R = SPELL_RARITY[S.tier], open = wwOpen(i), bar = wwBar(), on = bar.includes(i);
         const img = $('sb-img');
-        img.style.display = ''; $('sb-bigicon').textContent = S.icon;
-        img.onerror = () => { img.style.display = 'none'; };
+        img.style.display = ''; $('sb-bigicon').innerHTML = `<img class="sb-art" src="${SpellArt.url(S)}" alt="">`;
+        $('sb-bigicon').style.display = 'none';
+        img.onerror = () => { img.style.display = 'none'; $('sb-bigicon').style.display = ''; };
         img.src = `img/spells/${S.id}.jpg?v=1`;
         $('sb-detail').style.setProperty('--c', R.col);
         $('sb-detail').className = `sb-detail r-${S.tier}`; void $('sb-detail').offsetWidth; $('sb-detail').classList.add('pop');
-        $('sb-name').textContent = `${S.icon} ${S.name}`;
+        $('sb-name').innerHTML = `${SpellArt.tag(S, 'si-inline si-big')} ${S.name}`;
         $('sb-tier').textContent = R.name; $('sb-tier').style.background = R.col;
         $('sb-desc').textContent = SPELL_DESC[S.id] || '';
         $('sb-stats').innerHTML = `<span>💧 ${S.mana ? S.mana + ' mana' : 'Free'}</span><span>⏱️ ${S.cd >= 1000 ? (S.cd / 1000).toFixed(S.cd % 1000 ? 1 : 0) + 's' : 'no'} cooldown</span>`;
@@ -22418,7 +22804,7 @@ if (WAND_GAME) {
                 h += `<div class="sb-sec" style="--c:${SPELL_RARITY[tier].col}"><span>${{ common: '⚪', rare: '🔵', epic: '🟣', legendary: '🟡', mythic: '🔴' }[tier]} ${SPELL_RARITY[tier].name.toUpperCase()}</span><span class="sb-sec-n">${got} / ${all.length}</span></div>`;
             }
             const o = wwOpen(i), on = bar.includes(i);
-            h += `<div class="sb-spell r-${S.tier}${o ? ' open' : ''}${on ? ' on' : ''}" data-i="${i}" style="--c:${SPELL_RARITY[S.tier].col}"><span class="sb-ic">${S.icon}</span><span class="sb-nm">${S.name}</span><span class="sb-at">${on ? '🎒 in my spells' : o ? '✅ unlocked' : '🔒 ' + fmtBig(S.at) + ' damage'}</span></div>`;
+            h += `<div class="sb-spell r-${S.tier}${o ? ' open' : ''}${on ? ' on' : ''}" data-i="${i}" style="--c:${SPELL_RARITY[S.tier].col}"><span class="sb-ic">${SpellArt.tag(S)}</span><span class="sb-nm">${S.name}</span><span class="sb-at">${on ? '🎒 in my spells' : o ? '✅ unlocked' : '🔒 ' + fmtBig(S.at) + ' damage'}</span></div>`;
         });
         $('sb-list').innerHTML = h;
         filterBook();
