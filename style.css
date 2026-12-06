@@ -1111,3 +1111,53 @@ body.touch #hotbar.spells { width: auto; max-width: calc(100vw - 16px); }
 .sb-search:focus { border-color: #d27dff; box-shadow: 0 0 10px rgba(210, 125, 255, 0.4); }
 .sb-none { margin-top: 10px; color: var(--muted); font-weight: 700; }
 .sb-list .hidden { display: none !important; }
+
+/* ---------- Wand Wars polish ---------- */
+#menu-card { position: relative; overflow: hidden; }
+#menu-card > *:not(.ww-sparkles) { position: relative; z-index: 1; }
+.ww-sparkles { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.ww-sparkles i { position: absolute; bottom: -10px; width: calc(6px * var(--s)); height: calc(6px * var(--s)); border-radius: 50%;
+    background: hsl(var(--h), 100%, 75%); box-shadow: 0 0 8px hsl(var(--h), 100%, 65%), 0 0 16px hsl(var(--h), 100%, 60%);
+    animation: wwFloat linear infinite; opacity: 0; }
+@keyframes wwFloat { 0% { transform: translateY(0) translateX(0); opacity: 0; } 10% { opacity: 0.9; } 50% { transform: translateY(-50vh) translateX(14px); } 90% { opacity: 0.7; } 100% { transform: translateY(-105vh) translateX(-10px); opacity: 0; } }
+.title.wand-title .title-top { color: #e8c8ff; text-shadow: 0 0 8px #fff, 0 0 18px #b26bff, 0 0 34px #9d4dff; animation: wwGlow 3s ease-in-out infinite; }
+.title.wand-title .title-bottom { color: transparent; background: linear-gradient(90deg, #7f5cff, #d27dff, #ff7ae0, #5cc8ff, #7f5cff); background-size: 300% 100%;
+    -webkit-background-clip: text; background-clip: text; animation: wwShift 6s linear infinite; text-shadow: none;
+    filter: drop-shadow(0 4px 0 rgba(40, 10, 70, 0.9)) drop-shadow(0 0 18px rgba(210, 125, 255, 0.7)); }
+@keyframes wwShift { to { background-position: 300% 0; } }
+@keyframes wwGlow { 50% { text-shadow: 0 0 10px #fff, 0 0 26px #d27dff, 0 0 48px #b26bff; } }
+#wand-play { animation: wwPlay 2.4s ease-in-out infinite; }
+@keyframes wwPlay { 50% { box-shadow: 0 6px 0 #a8402a, 0 0 34px rgba(255, 138, 61, 0.75), 0 0 60px rgba(255, 90, 200, 0.35); } }
+.sb-tab:not(.locked) { position: relative; overflow: hidden; }
+.sb-tab:not(.locked)::after { content: ''; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent); transform: skewX(-20deg); animation: wwSheen 3.5s ease-in-out infinite; }
+@keyframes wwSheen { 0%, 60% { left: -60%; } 100% { left: 130%; } }
+
+/* next unlock */
+.next-unlock { margin-top: 10px; }
+.nu-text { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; color: #e6dcff; letter-spacing: 0.5px; }
+.nu-text em { font-style: normal; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; margin-left: 4px; }
+.nu-text span:last-child { color: var(--gold); white-space: nowrap; }
+.nu-bar { margin-top: 5px; height: 9px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); overflow: hidden; border: 1px solid rgba(210, 125, 255, 0.3); }
+#nu-fill { height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, #7f5cff, #d27dff, #ff7ae0); background-size: 200% 100%; box-shadow: 0 0 10px rgba(210, 125, 255, 0.8); animation: wwShift 3s linear infinite; transition: width 0.6s; }
+.my-slot { transition: transform 0.12s, filter 0.12s; box-shadow: 0 0 8px color-mix(in srgb, var(--c) 40%, transparent); }
+.my-slot:hover { transform: translateY(-2px) scale(1.06); }
+
+/* rarity looks */
+.sb-sec { display: flex; justify-content: space-between; align-items: center; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 22%, transparent), transparent); }
+.sb-sec-n { font-family: 'Rajdhani', sans-serif; font-weight: 700; letter-spacing: 1px; font-size: 13px; color: #e6dcff; }
+.sb-spell { transition: transform 0.12s, box-shadow 0.12s; }
+.sb-spell:hover { transform: translateY(-2px); box-shadow: 0 4px 14px color-mix(in srgb, var(--c) 40%, transparent); }
+.sb-spell.open.r-epic { box-shadow: 0 0 8px rgba(199, 125, 255, 0.35); }
+.sb-spell.open.r-legendary, .sb-spell.open.r-mythic { position: relative; overflow: hidden; }
+.sb-spell.open.r-legendary::after, .sb-spell.open.r-mythic::after { content: ''; position: absolute; top: 0; bottom: 0; width: 35%; left: -50%; pointer-events: none;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--c) 45%, transparent), transparent); transform: skewX(-20deg); animation: wwSheen 4s ease-in-out infinite; }
+.sb-spell.open.r-mythic { border-color: transparent; background: linear-gradient(rgba(16, 10, 34, 0.92), rgba(16, 10, 34, 0.92)) padding-box, linear-gradient(90deg, #ff4f6d, #ffc23d, #d27dff, #5cc8ff, #ff4f6d) border-box; background-size: 100% 100%, 300% 100%; animation: wwShift 5s linear infinite; }
+.sb-detail.pop { animation: wwPop 0.25s ease-out; }
+@keyframes wwPop { from { transform: scale(0.97); filter: brightness(1.4); } to { transform: none; filter: none; } }
+.sb-detail .sb-pic img { animation: wwKen 9s ease-in-out infinite alternate; }
+@keyframes wwKen { from { transform: scale(1); } to { transform: scale(1.12) translate(-2%, 1%); } }
+.sb-detail.r-legendary, .sb-detail.r-mythic { box-shadow: 0 0 26px color-mix(in srgb, var(--c) 55%, transparent), inset 0 0 30px color-mix(in srgb, var(--c) 15%, transparent); }
+.sb-detail.r-mythic { border-color: transparent; background: linear-gradient(rgba(16, 10, 34, 0.9), rgba(16, 10, 34, 0.9)) padding-box, linear-gradient(90deg, #ff4f6d, #ffc23d, #d27dff, #5cc8ff, #ff4f6d) border-box; background-size: 100% 100%, 300% 100%; animation: wwShift 5s linear infinite; }
+
+/* in-game spell bar: a rarity stripe on top of each slot */
+#hotbar.spells .slot::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--r); box-shadow: 0 0 6px var(--r); z-index: 1; }

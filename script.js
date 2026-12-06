@@ -16341,7 +16341,7 @@ function wizHotbar(p) {
         const sub = cursed ? '💀 cursed' : !open ? `🔒 ${fmtBig(S.at)}` : left > 0 ? (S.id === 'nano' && nanoReady(p) ? `${nanoForm(p).icon} ${nanoForm(p).name}` : `${(left / 1000).toFixed(left < 10000 ? 1 : 0)}s`) : poor ? 'mana' : S.mana ? `${S.mana} mana` : 'free';
         const key = TOUCH.enabled ? '' : W.bar ? (k < 9 ? String(k + 1) : k === 9 ? '0' : '') : i === 0 ? '0' : i <= 9 ? String(i) : '';
         const cdk = open && left > 0 ? clamp(left / S.cd, 0, 1) : 0;
-        html += `<div class="slot spell${i === (W.sel || 0) ? ' sel' : ''}${open && !cursed ? '' : ' locked'}${open && !cursed && !left && !poor ? ' ready' : ''}" style="--c:${S.col};--cd:${cdk}"><span class="key">${key}</span><span class="icon">${S.icon}</span><span class="name">${S.name}</span><span class="sub">${sub}</span></div>`;
+        html += `<div class="slot spell${i === (W.sel || 0) ? ' sel' : ''}${open && !cursed ? '' : ' locked'}${open && !cursed && !left && !poor ? ' ready' : ''}" style="--c:${S.col};--cd:${cdk};--r:${S.tier && SPELL_RARITY[S.tier] ? SPELL_RARITY[S.tier].col : 'transparent'}"><span class="key">${key}</span><span class="icon">${S.icon}</span><span class="name">${S.name}</span><span class="sub">${sub}</span></div>`;
     }
     return html;
 }
@@ -22362,7 +22362,21 @@ if (WAND_GAME) {
         let h = '';
         for (let k = 0; k < WW.MAX; k++) { const S = SPELLS[bar[k]]; h += S ? `<div class="my-slot" data-i="${bar[k]}" style="--c:${SPELL_RARITY[S.tier].col}" title="${S.name}">${S.icon}</div>` : '<div class="my-slot empty">+</div>'; }
         $('my-grid').innerHTML = h;
+        // the next spell to unlock, and how close you are
+        const nx = SPELLS[open], prev = open > WW.START ? SPELLS[open - 1].at : 0;
+        $('next-unlock').classList.toggle('done', !nx);
+        if (nx) {
+            $('nu-name').innerHTML = `NEXT: ${nx.icon} ${nx.name} <em style="color:${SPELL_RARITY[nx.tier].col}">${SPELL_RARITY[nx.tier].name}</em>`;
+            $('nu-num').textContent = `${fmtBig(WW.total)} / ${fmtBig(nx.at)}`;
+            $('nu-fill').style.width = `${clamp((WW.total - prev) / Math.max(1, nx.at - prev), 0, 1) * 100}%`;
+        } else { $('nu-name').textContent = '🏆 EVERY SPELL UNLOCKED'; $('nu-num').textContent = fmtBig(WW.total); $('nu-fill').style.width = '100%'; }
     };
+    // Sparkles floating up behind the title screen
+    (() => {
+        const card = $('menu-card'), box = document.createElement('div'); box.className = 'ww-sparkles';
+        for (let k = 0; k < 26; k++) { const d = document.createElement('i'); d.style.cssText = `left:${Math.random() * 100}%;animation-delay:${-Math.random() * 9}s;animation-duration:${6 + Math.random() * 6}s;--s:${0.5 + Math.random()};--h:${[270, 200, 320, 45][k % 4]}`; box.appendChild(d); }
+        card.prepend(box);
+    })();
     window.wwShowHome = showHome;
     showHome();
     // The spell book: every spell in rarity sections; pick one to see how it works at the top
@@ -22375,6 +22389,7 @@ if (WAND_GAME) {
         img.onerror = () => { img.style.display = 'none'; };
         img.src = `img/spells/${S.id}.jpg?v=1`;
         $('sb-detail').style.setProperty('--c', R.col);
+        $('sb-detail').className = `sb-detail r-${S.tier}`; void $('sb-detail').offsetWidth; $('sb-detail').classList.add('pop');
         $('sb-name').textContent = `${S.icon} ${S.name}`;
         $('sb-tier').textContent = R.name; $('sb-tier').style.background = R.col;
         $('sb-desc').textContent = SPELL_DESC[S.id] || '';
@@ -22395,9 +22410,13 @@ if (WAND_GAME) {
         $('sb-progress').textContent = `${open} / ${SPELLS.length} unlocked · my spells ${bar.length} / ${WW.MAX} · total damage ${fmtBig(WW.total)}`;
         let h = '', tier = null;
         SPELLS.forEach((S, i) => {
-            if (S.tier !== tier) { tier = S.tier; h += `<div class="sb-sec" style="--c:${SPELL_RARITY[tier].col}">${SPELL_RARITY[tier].name.toUpperCase()}</div>`; }
+            if (S.tier !== tier) {
+                tier = S.tier;
+                const all = SPELLS.filter(q => q.tier === tier), got = all.filter(q => wwOpen(SPELLS.indexOf(q))).length;
+                h += `<div class="sb-sec" style="--c:${SPELL_RARITY[tier].col}"><span>${{ common: '⚪', rare: '🔵', epic: '🟣', legendary: '🟡', mythic: '🔴' }[tier]} ${SPELL_RARITY[tier].name.toUpperCase()}</span><span class="sb-sec-n">${got} / ${all.length}</span></div>`;
+            }
             const o = wwOpen(i), on = bar.includes(i);
-            h += `<div class="sb-spell${o ? ' open' : ''}${on ? ' on' : ''}" data-i="${i}" style="--c:${SPELL_RARITY[S.tier].col}"><span class="sb-ic">${S.icon}</span><span class="sb-nm">${S.name}</span><span class="sb-at">${on ? '🎒 in my spells' : o ? '✅ unlocked' : '🔒 ' + fmtBig(S.at) + ' damage'}</span></div>`;
+            h += `<div class="sb-spell r-${S.tier}${o ? ' open' : ''}${on ? ' on' : ''}" data-i="${i}" style="--c:${SPELL_RARITY[S.tier].col}"><span class="sb-ic">${S.icon}</span><span class="sb-nm">${S.name}</span><span class="sb-at">${on ? '🎒 in my spells' : o ? '✅ unlocked' : '🔒 ' + fmtBig(S.at) + ' damage'}</span></div>`;
         });
         $('sb-list').innerHTML = h;
         filterBook();
