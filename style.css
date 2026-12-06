@@ -1176,3 +1176,39 @@ body.touch #hotbar.spells { width: auto; max-width: calc(100vw - 16px); }
 #hotbar.spells .slot { height: 64px; }
 #hotbar.spells .slot .icon { width: 30px; height: 30px; top: 4px; }
 @media (max-width: 760px) { #hotbar.spells .slot { height: 56px; } #hotbar.spells .slot .icon { width: 24px; height: 24px; } }
+
+/* ---------- Upgrades ---------- */
+.sb-tab.up { color: #fff6d6; background: linear-gradient(135deg, #c98a1a, #8a4fd1); border-color: #ffd23d; box-shadow: 0 4px 0 #5a3a10, 0 0 16px rgba(255, 210, 61, 0.35); }
+.sb-tab.up small { color: #ffe9a8; }
+.up-coins { display: flex; align-items: baseline; justify-content: center; gap: 8px; flex-wrap: wrap; font-family: 'Black Ops One', sans-serif; font-size: 22px; color: #ffd23d; text-shadow: 0 0 12px rgba(255, 210, 61, 0.5); margin: 4px 0 12px; }
+.up-coins b { font-size: 30px; }
+.up-coins small { width: 100%; font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 13px; color: var(--muted); text-shadow: none; letter-spacing: 0.5px; }
+.up-hp { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 14px; text-align: left; background: linear-gradient(90deg, rgba(255, 70, 100, 0.22), rgba(16, 10, 34, 0.85)); border: 2px solid #ff4f6d; box-shadow: 0 0 18px rgba(255, 79, 109, 0.3); }
+.up-heart { flex: 0 0 auto; width: 52px; height: 52px; background: radial-gradient(circle at 35% 30%, #ffd0d8, #ff4f6d 45%, #b0123a); clip-path: path('M26 48 C6 34 0 22 6 12 C12 2 24 4 26 14 C28 4 40 2 46 12 C52 22 46 34 26 48 Z'); filter: drop-shadow(0 0 8px #ff4f6d); animation: upBeat 1.4s ease-in-out infinite; }
+@keyframes upBeat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.12); } 30% { transform: scale(0.98); } 45% { transform: scale(1.08); } }
+.up-info { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.up-info b:first-child { font-family: 'Black Ops One', sans-serif; letter-spacing: 2px; color: #ff9fb0; font-size: 16px; }
+.up-info span:last-child { font-size: 14px; font-weight: 600; color: #e6dcff; }
+.up-pips { display: inline-flex; gap: 3px; margin-left: 8px; vertical-align: middle; }
+.up-pips i { width: 9px; height: 9px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.2); transform: rotate(45deg); }
+.up-pips i.on { background: #ffd23d; border-color: #fff2b0; box-shadow: 0 0 6px #ffd23d; }
+.up-list { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); max-height: 40vh; }
+.up-spell { display: grid; grid-template-columns: 42px 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; text-align: left; background: rgba(16, 10, 34, 0.8); border: 1.5px solid color-mix(in srgb, var(--c) 55%, transparent); }
+.up-ic { width: 42px; height: 42px; }
+.up-nm { display: flex; flex-wrap: wrap; align-items: center; font-weight: 700; font-size: 15px; color: #fff; line-height: 1.15; min-width: 0; }
+.up-nm .up-pips { margin: 3px 0 0; width: 100%; }
+.up-nm .up-pips i { width: 7px; height: 7px; }
+.up-nm small { width: 100%; font-size: 12px; color: #7dffb0; margin-top: 2px; }
+.up-buy { flex: 0 0 auto; padding: 8px 10px; border-radius: 10px; border: 0; cursor: pointer; font-family: 'Black Ops One', sans-serif; font-size: 13px; letter-spacing: 0.5px; color: #3a2200; background: linear-gradient(#ffe27a, #ffb21d); box-shadow: 0 3px 0 #9a6200, 0 0 12px rgba(255, 196, 40, 0.45); transition: transform 0.1s, filter 0.1s; white-space: nowrap; }
+.up-buy:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.1); }
+.up-buy:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 0 #9a6200; }
+.up-buy.poor { cursor: not-allowed; color: #9a90b0; background: rgba(255, 255, 255, 0.08); box-shadow: none; }
+.up-buy.max { cursor: default; color: #fff; background: linear-gradient(#7dffb0, #1fa85a); box-shadow: 0 0 12px rgba(125, 255, 176, 0.5); }
+.up-hp .up-buy { padding: 12px 14px; font-size: 15px; }
+.up-list .hidden { display: none !important; }
+.bought { animation: upBought 0.6s ease-out; }
+@keyframes upBought { 0% { box-shadow: 0 0 0 0 #ffd23d; transform: scale(1); } 30% { box-shadow: 0 0 30px 6px #ffd23d; transform: scale(1.04); } 100% { box-shadow: 0 0 0 0 transparent; transform: scale(1); } }
+.sb-lv { color: #ffd23d; }
+@media (max-width: 760px) { .up-list { grid-template-columns: 1fr; } .up-hp { flex-wrap: wrap; } .up-coins { font-size: 18px; } }
+.up-info span b { font-family: inherit; font-size: inherit; letter-spacing: 0; color: #ffd23d; }
+@media (max-width: 760px) { .up-heart { width: 40px; height: 40px; zoom: 0.77; } .up-info span:last-child { font-size: 12px; } .up-hp .up-buy { padding: 10px; font-size: 13px; } }

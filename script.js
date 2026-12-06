@@ -12402,7 +12402,8 @@ const SPELLS = [
 const SPELL_IX = Object.fromEntries(SPELLS.map((S, i) => [S.id, i]));
 // Your spells (Wand Wars): every point of damage you ever deal adds up (saved on this device) and unlocks spells for good.
 // You start with the first 10. Before a game you pick up to 20 of your unlocked spells: those are your spell bar.
-const WW = { MAX: 20, START: 10, total: 0, bar: null, dirty: false, savedAt: 0 };
+const WW = { MAX: 20, START: 10, total: 0, bar: null, dirty: false, savedAt: 0, coins: 0, up: {} };
+try { WW.coins = Math.max(0, +localStorage.getItem('ww_coins') || 0); const u = JSON.parse(localStorage.getItem('ww_up') || '{}'); if (u && typeof u === 'object') WW.up = u; } catch (e) {}
 try { WW.total = Math.max(0, +localStorage.getItem('ww_total') || 0); } catch (e) {}
 try { const b = JSON.parse(localStorage.getItem('ww_bar') || 'null'); if (Array.isArray(b)) WW.bar = b; } catch (e) {}
 const wwOpen = i => i < WW.START || WW.total >= SPELLS[i].at;
@@ -12419,15 +12420,31 @@ function wwSave(force) {
     if (!WW.dirty || (!force && Date.now() - WW.savedAt < 2000)) return;
     WW.dirty = false; WW.savedAt = Date.now();
     try { localStorage.setItem('ww_total', String(Math.round(WW.total))); } catch (e) {}
+    wwSaveUp();
 }
 window.addEventListener('pagehide', () => wwSave(true));
 // How far along you are (0 = brand new, 1 = every spell): the bots get smarter and hit harder as you go
 const wwPower = () => clamp(Math.log(1 + WW.total) / Math.log(1 + SPELLS[SPELLS.length - 1].at), 0, 1);
 // The secret word: every spell unlocked for good, with all the damage that takes
 function wwUnlockEverything() {
-    WW.total = Math.max(WW.total, SPELLS[SPELLS.length - 1].at); WW.dirty = true; wwSave(true);
+    WW.total = Math.max(WW.total, SPELLS[SPELLS.length - 1].at); WW.coins = Math.max(WW.coins, 10000000); WW.dirty = true; wwSave(true);
     if (window.wwShowHome) window.wwShowHome();
 }
+// Upgrades: you earn a coin for every 10,000 damage, and spend them on more damage for a spell (+20% a level)
+// or more health for you (+10% a level), up to level 10 each. Bigger spells cost more to upgrade.
+const UPG = { max: 10, dmgPer: 0.2, hpPer: 0.1, coinPer: 10000 };
+const wwLv = id => Math.min(UPG.max, WW.up[id] | 0);
+const wwDmgMul = id => 1 + UPG.dmgPer * wwLv(id);
+const wwHpMul = () => 1 + UPG.hpPer * wwLv('_hp');
+const wwSpellCost = S => Math.round(Math.max(20, (S.at || 0) / 20000) * 1.5 ** wwLv(S.id));
+const wwHpCost = () => Math.round(50 * 2 ** wwLv('_hp'));
+function wwSaveUp() { try { localStorage.setItem('ww_coins', String(Math.floor(WW.coins))); localStorage.setItem('ww_up', JSON.stringify(WW.up)); } catch (e) {} }
+function wwBuy(id, cost) {
+    if (WW.coins < cost || wwLv(id) >= UPG.max) return false;
+    WW.coins -= cost; WW.up[id] = wwLv(id) + 1; wwSaveUp();
+    return true;
+}
+const SPELL_BY_NAME = new Map(SPELLS.map(S => [S.name, S]));
 const wizHas = (W, i) => W.bar ? W.bar.includes(i) : i < W.unlocked;
 const wizSlotSpell = (f, k) => (f.wiz && f.wiz.bar ? f.wiz.bar[k] : k);
 // How each spell works (the spell book shows this)
@@ -12981,8 +12998,10 @@ function setupWand() {
     Z.all = G.fighters.slice();
     Z.endAt = 3000 + WAND.length;
     Z.nextCrystal = 3000 + WAND.crystalEvery;
+    Z.hpNow = WAND.hp;
     for (const f of Z.all) {
-        f.hp = f.maxHp = WAND.hp;
+        f.hpMul = f === G.player && WAND_GAME ? wwHpMul() : 1;  // (your health upgrades)
+        f.hp = f.maxHp = Math.round(WAND.hp * f.hpMul);
         f.inv = ['Wand']; f.slot = 0; f.ammo = { Wand: Infinity };
         for (const k in f.items) f.items[k] = 0;
         f.wizard = true; f._gear = null;
@@ -13009,7 +13028,7 @@ function wizXP(f, dmg) {
     if (W.bar) {
         // you: it all counts towards unlocking spells for good
         const before = wwOpenCount();
-        WW.total += dmg; WW.dirty = true; wwSave();
+        WW.total += dmg; WW.coins += dmg / UPG.coinPer; WW.dirty = true; wwSave();
         for (let i = before; i < SPELLS.length && wwOpen(i); i++) wwUnlocked(f, i);
         return;
     }
@@ -13271,9 +13290,10 @@ function updateWand(dt) {
     }
     // everyone's health grows as the game goes on: 15,000,000 at the start, 50,000,000 by the end
     const want = Math.round((WAND.hp + (WAND.hpEnd - WAND.hp) * clamp((G.time - 3000) / WAND.length, 0, 1)) / 1000) * 1000;
-    if (want > Z.all[0].maxHp) {
-        const step = Math.floor(want / 1e7), was = Math.floor(Z.all[0].maxHp / 1e7);
-        for (const f of Z.all) { const d = want - f.maxHp; f.maxHp = want; if (!f.dead) f.hp += d; }
+    if (want > (Z.hpNow || WAND.hp)) {
+        const step = Math.floor(want / 1e7), was = Math.floor((Z.hpNow || WAND.hp) / 1e7);
+        Z.hpNow = want;
+        for (const f of Z.all) { const t = Math.round(want * (f.hpMul || 1)), d = t - f.maxHp; if (d > 0) { f.maxHp = t; if (!f.dead) f.hp += d; } }
         if (step > was && G.mode === 'playing') showBanner(`EVERYONE NOW HAS ${(step * 1e7).toLocaleString('en-US')} HEALTH`, false, `Health keeps growing all game, up to ${WAND.hpEnd.toLocaleString('en-US')}`);
     }
     // no respawns, ever: whoever goes down stays down (the menu demo starts a fresh match when few are left)
@@ -14911,6 +14931,7 @@ function genDamageMods(t, dmg, attacker, weapon) {
     if (t.nanoGuard && nanoGuardHit(t, dmg, A, weapon)) return 0;  // (inside the Nanoswarm bubble)
     if (t.gCurse) dmg *= 3;
     if (A && WAND_GAME && A.wiz && !A.wiz.bar && !isHuman(A)) dmg *= 1 + wwPower();  // (bots hit up to twice as hard as you get further)
+    if (A && WAND_GAME && A.wiz && A.wiz.bar) { const US = SPELL_BY_NAME.get(weapon); if (US) dmg *= wwDmgMul(US.id); }  // (your spell upgrades)
     if (A && A.nanoTower && now < A.nanoTower) dmg *= 2;  // (standing on a Cube Tower)
     if (A && A.gCurse) dmg /= 3;
     if (A) {
@@ -22744,6 +22765,7 @@ if (WAND_GAME) {
     const showHome = () => {
         const open = wwOpenCount(), bar = wwBar();
         $('sb-count').textContent = `${open} of ${SPELLS.length} unlocked`;
+        $('up-coins').textContent = `🪙 ${fmtBig(Math.floor(WW.coins))} coins`;
         $('my-count').textContent = `${bar.length} / ${WW.MAX}`;
         $('my-total').textContent = fmtBig(WW.total);
         let h = '';
@@ -22781,7 +22803,7 @@ if (WAND_GAME) {
         $('sb-name').innerHTML = `${SpellArt.tag(S, 'si-inline si-big')} ${S.name}`;
         $('sb-tier').textContent = R.name; $('sb-tier').style.background = R.col;
         $('sb-desc').textContent = SPELL_DESC[S.id] || '';
-        $('sb-stats').innerHTML = `<span>💧 ${S.mana ? S.mana + ' mana' : 'Free'}</span><span>⏱️ ${S.cd >= 1000 ? (S.cd / 1000).toFixed(S.cd % 1000 ? 1 : 0) + 's' : 'no'} cooldown</span>`;
+        $('sb-stats').innerHTML = `<span>💧 ${S.mana ? S.mana + ' mana' : 'Free'}</span><span>⏱️ ${S.cd >= 1000 ? (S.cd / 1000).toFixed(S.cd % 1000 ? 1 : 0) + 's' : 'no'} cooldown</span>${wwLv(S.id) ? `<span class="sb-lv">⬆️ Level ${wwLv(S.id)} · +${Math.round(UPG.dmgPer * wwLv(S.id) * 100)}% damage</span>` : ''}`;
         $('sb-unlock').innerHTML = i < WW.START ? '✅ Unlocked from the start'
             : open ? `✅ Unlocked at ${fmtBig(S.at)} damage`
             : `🔒 Unlocks at <b>${fmtBig(S.at)}</b> damage · you have ${fmtBig(WW.total)} (${fmtBig(S.at - WW.total)} to go)`;
@@ -22844,6 +22866,43 @@ if (WAND_GAME) {
         wwSetBar(bar); showBook(); showHome();
     });
     $('sb-spells').addEventListener('click', () => openBook());
+    // The upgrades screen: your health first, then your spells (the ones you're bringing first)
+    const pips = n => `<span class="up-pips">${Array.from({ length: UPG.max }, (_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span>`;
+    const upBtn = (id, cost) => wwLv(id) >= UPG.max ? '<button class="up-buy max" disabled>MAX</button>'
+        : `<button class="up-buy${WW.coins >= cost ? '' : ' poor'}" data-id="${id}" data-cost="${cost}" ${WW.coins >= cost ? '' : 'disabled'}>⬆ 🪙 ${fmtBig(cost)}</button>`;
+    const showUpgrades = () => {
+        $('up-have').textContent = Math.floor(WW.coins).toLocaleString('en-US');
+        const hl = wwLv('_hp'), now = Math.round(WAND.hp * wwHpMul()), next = Math.round(WAND.hp * (1 + UPG.hpPer * (hl + 1)));
+        $('up-hp').innerHTML = `<div class="up-heart"></div><div class="up-info"><b>❤ PLAYER HEALTH</b> ${pips(hl)}
+            <span>You start each game with <b>${now.toLocaleString('en-US')}</b> health${hl ? ` (+${Math.round(UPG.hpPer * hl * 100)}%)` : ''}${hl < UPG.max ? ` · next level: ${next.toLocaleString('en-US')}` : ' · maxed out!'}</span></div>${upBtn('_hp', wwHpCost())}`;
+        const bar = wwBar(), open = wwOpenCount(), rest = [];
+        for (let i = 0; i < open; i++) if (!bar.includes(i)) rest.push(i);
+        const card = i => {
+            const S = SPELLS[i], lv = wwLv(S.id);
+            return `<div class="up-spell r-${S.tier}" data-uid="${S.id}" data-name="${S.name.toLowerCase()} ${S.tier}" style="--c:${SPELL_RARITY[S.tier].col}"><span class="up-ic">${SpellArt.tag(S)}</span>
+                <span class="up-nm">${S.name}${pips(lv)}<small>${lv ? `+${Math.round(UPG.dmgPer * lv * 100)}% damage` : 'normal damage'}${lv < UPG.max ? ` → +${Math.round(UPG.dmgPer * (lv + 1) * 100)}%` : ''}</small></span>${upBtn(S.id, wwSpellCost(S))}</div>`;
+        };
+        $('up-list').innerHTML = `<div class="sb-sec" style="--c:#ffd23d"><span>🎒 MY SPELLS</span><span class="sb-sec-n">${bar.length} / ${WW.MAX}</span></div>${bar.map(card).join('')}`
+            + (rest.length ? `<div class="sb-sec" style="--c:#b8c4d6"><span>📖 OTHER UNLOCKED SPELLS</span><span class="sb-sec-n">${rest.length}</span></div>${rest.map(card).join('')}` : '');
+        filterUp();
+    };
+    function filterUp() {
+        const q = $('up-search').value.trim().toLowerCase();
+        for (const el of $('up-list').children) el.classList.toggle('hidden', !!q && (el.classList.contains('sb-sec') || !el.dataset.name.includes(q)));
+    }
+    $('up-search').addEventListener('input', filterUp);
+    const upPanel = $('upgrades');
+    upPanel.addEventListener('click', e => {
+        const b = e.target.closest('.up-buy[data-id]'); if (!b) return;
+        if (!wwBuy(b.dataset.id, +b.dataset.cost)) return;
+        const id = b.dataset.id;
+        Sound.pickup();
+        showUpgrades(); showHome();
+        const again = id === '_hp' ? $('up-hp') : $('up-list').querySelector(`.up-spell[data-uid="${id}"]`);
+        if (again) { again.classList.remove('bought'); void again.offsetWidth; again.classList.add('bought'); }
+    });
+    $('sb-upgrades').addEventListener('click', () => { showUpgrades(); screens.menu.classList.add('hidden'); upPanel.classList.remove('hidden'); fitMenus(); });
+    $('up-back').addEventListener('click', () => { upPanel.classList.add('hidden'); screens.menu.classList.remove('hidden'); showHome(); fitMenus(); });
     $('my-grid').addEventListener('click', e => { const el = e.target.closest('.my-slot'); if (el) openBook(el.dataset.i !== undefined ? +el.dataset.i : undefined); });
     $('sb-back').addEventListener('click', () => { $('spellbook').classList.add('hidden'); screens.menu.classList.remove('hidden'); showHome(); fitMenus(); });
     $('wand-play').addEventListener('click', () => { screens.menu.classList.add('hidden'); quickMatch(() => startGame('arcane')); });
