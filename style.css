@@ -1050,9 +1050,10 @@ body.touch #hotbar.spells { width: auto; max-width: calc(100vw - 16px); }
 
 /* Wand Wars home: spell bar, enemies, play */
 .wand-home { margin-top: 14px; }
-#menu-card .mode-select .mode-arrow { display: none; }
-#menu-card #mode-go, #menu-card .mode-dots, #menu-card .setup-head, #menu-card .setup-btns { display: none !important; }
-#menu-card .cpu-select, #menu-card #solo-friends, #menu-card #host-strip-setup { display: none !important; }
+body:not(.ww-home) .wand-home, body:not(.ww-home) .ww-sparkles { display: none !important; }
+body.ww-game #menu-card .mode-select .mode-arrow, body.ww-game #menu-card .mode-dots { display: none !important; }
+body.ww-home #menu-card #mode-go, body.ww-home #menu-card .setup-head, body.ww-home #menu-card .setup-btns { display: none !important; }
+body.ww-home #menu-card .cpu-select, body.ww-home #menu-card #solo-friends, body.ww-home #menu-card #host-strip-setup { display: none !important; }
 .sb-tabs { display: flex; gap: 10px; margin-bottom: 14px; }
 .sb-tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 8px; border-radius: 14px; cursor: pointer;
     font-family: 'Black Ops One', sans-serif; font-size: 20px; letter-spacing: 2px; color: #f3e6ff;
@@ -1113,8 +1114,8 @@ body.touch #hotbar.spells { width: auto; max-width: calc(100vw - 16px); }
 .sb-list .hidden { display: none !important; }
 
 /* ---------- Wand Wars polish ---------- */
-#menu-card { position: relative; overflow: hidden; }
-#menu-card > *:not(.ww-sparkles) { position: relative; z-index: 1; }
+body.ww-home #menu-card { position: relative; overflow: hidden; }
+body.ww-home #menu-card > *:not(.ww-sparkles) { position: relative; z-index: 1; }
 .ww-sparkles { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
 .ww-sparkles i { position: absolute; bottom: -10px; width: calc(6px * var(--s)); height: calc(6px * var(--s)); border-radius: 50%;
     background: hsl(var(--h), 100%, 75%); box-shadow: 0 0 8px hsl(var(--h), 100%, 65%), 0 0 16px hsl(var(--h), 100%, 60%);
